@@ -99,6 +99,8 @@ builder.Services.AddScoped<SessionService>();
 
 var app = builder.Build();
 
+Directory.CreateDirectory(Path.Combine(app.Environment.ContentRootPath, "campaign-images"));
+
 // Apply Migrations automatically on startup
 using (var scope = app.Services.CreateScope())
 {

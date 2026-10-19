@@ -72,6 +72,11 @@ namespace VolosCodex.Application.Services
             await _campaignRepository.DeleteAsync(campaignId);
         }
 
+        public async Task UpdateCampaignAsync(Campaign campaign)
+        {
+            await _campaignRepository.UpdateAsync(campaign);
+        }
+
         public async Task AddPlayerAsync(Guid campaignId, string characterName)
         {
             var player = new CampaignPlayer

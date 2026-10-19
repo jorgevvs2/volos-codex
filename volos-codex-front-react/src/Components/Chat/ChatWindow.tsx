@@ -6,10 +6,7 @@ import {
   Typography, 
   TextField, 
   IconButton, 
-  Select, 
-  MenuItem, 
   Avatar, 
-  FormControl, 
   useTheme,
   Tooltip,
   Alert
@@ -18,7 +15,6 @@ import SendIcon from '@mui/icons-material/Send';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import PersonIcon from '@mui/icons-material/Person';
 import MenuIcon from '@mui/icons-material/Menu';
-import { SelectChangeEvent } from '@mui/material/Select';
 import BotResponse from './BotResponse';
 import { useAuth } from '../../Contexts/AuthContext';
 import ChatHistorySidebar from './ChatHistorySidebar';
@@ -36,15 +32,6 @@ interface ChatSessionData {
   timestamp: Date;
 }
 
-const RpgSystems = {
-  'D&D 2024': 0,
-  'D&D 5e': 1,
-  'Daggerheart': 2,
-  'Reinos de Ferro': 3,
-};
-
-type RpgSystemName = keyof typeof RpgSystems;
-
 const ChatWindow: React.FC = () => {
   const theme = useTheme();
   const { user, token } = useAuth();
@@ -58,7 +45,6 @@ const ChatWindow: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedSystem, setSelectedSystem] = useState<RpgSystemName>('D&D 5e');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // --- EFFECT: Load Sessions on Auth Change ---
@@ -206,10 +192,6 @@ const ChatWindow: React.FC = () => {
     scrollToBottom();
   }, [messages]);
 
-  const handleSystemChange = (event: SelectChangeEvent) => {
-    setSelectedSystem(event.target.value as RpgSystemName);
-  };
-
   const handleSendMessage = async (e?: React.FormEvent) => {
     e?.preventDefault();
     
@@ -230,7 +212,7 @@ const ChatWindow: React.FC = () => {
     try {
       const payload = {
         prompt: userMessage.text,
-        sistema: RpgSystems[selectedSystem],
+        sistema: 0,
         sessionId: currentSessionId 
       };
 
@@ -267,7 +249,7 @@ const ChatWindow: React.FC = () => {
 
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
-        text: botResponseText || "Sorry, I received an empty response.",
+        text: botResponseText || "Desculpe, recebi uma resposta vazia.",
         sender: 'bot',
         timestamp: new Date(),
       };
@@ -281,7 +263,7 @@ const ChatWindow: React.FC = () => {
         // We call this AFTER setting messages to ensure UI is responsive
         fetchSessionsFromApi();
       } else {
-        let title = "New Chat";
+        let title = "Nova conversa";
         const existingSession = sessions.find(s => s.id === activeSessionId);
         if (existingSession) {
           title = existingSession.title;
@@ -295,7 +277,7 @@ const ChatWindow: React.FC = () => {
       console.error('Failed to send message:', error);
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
-        text: "Sorry, something went wrong. Please check the console for details.",
+        text: "Desculpe, algo deu errado. Verifique o console para obter mais detalhes.",
         sender: 'bot',
         timestamp: new Date(),
       };
@@ -339,7 +321,7 @@ const ChatWindow: React.FC = () => {
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
           {!user && messages.length > 0 && (
              <Alert severity="info" sx={{ py: 0, px: 2, fontSize: '0.85rem', width: '100%' }}>
-               Sign in to save your history to the cloud.
+               Entre para salvar seu histórico na nuvem.
              </Alert>
           )}
         </Box>
@@ -362,10 +344,10 @@ const ChatWindow: React.FC = () => {
           {messages.length === 0 && (
             <Box sx={{ textAlign: 'center', mt: 10, color: 'text.secondary' }}>
               <Typography variant="h4" gutterBottom sx={{ fontWeight: 'bold', color: 'primary.main' }}>
-                Welcome to Volos Codex
+                Bem-vindo ao Volo's Codex
               </Typography>
               <Typography variant="body1">
-                Ask me anything about your RPG rules.
+                Pergunte qualquer coisa sobre as regras do seu RPG.
               </Typography>
             </Box>
           )}
@@ -451,7 +433,7 @@ const ChatWindow: React.FC = () => {
         >
           <TextField
             sx={{ ml: 2, flex: 1 }}
-            placeholder="Ask a question..."
+            placeholder="Faça uma pergunta..."
             variant="standard"
             InputProps={{ disableUnderline: true }}
             value={inputValue}
@@ -461,30 +443,6 @@ const ChatWindow: React.FC = () => {
           />
           
           <Box sx={{ display: 'flex', alignItems: 'center', mr: 1 }}>
-            <FormControl variant="standard" sx={{ m: 1, minWidth: 120 }}>
-              <Select
-                value={selectedSystem}
-                onChange={handleSystemChange}
-                label="System"
-                disableUnderline
-                disabled={isLoading}
-                sx={{ 
-                  fontSize: '0.875rem', 
-                  bgcolor: theme.palette.mode === 'light' ? 'action.hover' : 'rgba(255,255,255,0.08)', 
-                  borderRadius: 4, 
-                  px: 1.5, 
-                  py: 0.5,
-                  '& .MuiSelect-select': { py: 0.5, pr: '24px !important' } 
-                }}
-              >
-                {Object.keys(RpgSystems).map((systemName) => (
-                  <MenuItem key={systemName} value={systemName}>
-                    {systemName}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-
             <IconButton 
               type="submit" 
               color="primary" 

@@ -15,6 +15,7 @@ export interface Campaign {
   gameMasterId: string;
   isActive: boolean;
   system: RpgSystem;
+  imageUrl?: string;
 }
 
 export interface CampaignPlayer {
@@ -63,7 +64,7 @@ export const ApiService = {
     const response = await fetch(`${BASE_URL}/Campaign/all`, {
       headers: getHeaders(token),
     });
-    if (!response.ok) throw new Error('Failed to fetch campaigns');
+    if (!response.ok) throw new Error('Não foi possível carregar as campanhas');
     return response.json();
   },
 
@@ -71,7 +72,7 @@ export const ApiService = {
     const response = await fetch(`${BASE_URL}/Campaign/details/${campaignId}`, {
       headers: getHeaders(token),
     });
-    if (!response.ok) throw new Error('Failed to fetch campaign details');
+    if (!response.ok) throw new Error('Não foi possível carregar os detalhes da campanha');
     return response.json();
   },
 
@@ -81,7 +82,22 @@ export const ApiService = {
       headers: getHeaders(token),
       body: JSON.stringify({ guildId, name, system, gameMasterId }),
     });
-    if (!response.ok) throw new Error('Failed to create campaign');
+    if (!response.ok) throw new Error('Não foi possível criar a campanha');
+    return response.json();
+  },
+
+  uploadCampaignImage: async (campaignId: string, image: File, token?: string): Promise<{ imageUrl: string }> => {
+    const formData = new FormData();
+    formData.append('image', image);
+    const headers: HeadersInit = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const response = await fetch(`${BASE_URL}/Campaign/${campaignId}/image`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+    if (!response.ok) throw new Error('Não foi possível enviar a imagem da campanha');
     return response.json();
   },
 
@@ -90,7 +106,7 @@ export const ApiService = {
       method: 'DELETE',
       headers: getHeaders(token),
     });
-    if (!response.ok) throw new Error('Failed to delete campaign');
+    if (!response.ok) throw new Error('Não foi possível excluir a campanha');
   },
 
   setActiveCampaign: async (guildId: string, campaignId: string, token?: string): Promise<void> => {
@@ -99,14 +115,14 @@ export const ApiService = {
       headers: getHeaders(token),
       body: JSON.stringify({ guildId, campaignId }),
     });
-    if (!response.ok) throw new Error('Failed to set active campaign');
+    if (!response.ok) throw new Error('Não foi possível ativar a campanha');
   },
 
   getPlayers: async (campaignId: string, token?: string): Promise<CampaignPlayer[]> => {
     const response = await fetch(`${BASE_URL}/Campaign/players/${campaignId}`, {
       headers: getHeaders(token),
     });
-    if (!response.ok) throw new Error('Failed to fetch players');
+    if (!response.ok) throw new Error('Não foi possível carregar os jogadores');
     return response.json();
   },
 
@@ -116,7 +132,7 @@ export const ApiService = {
       headers: getHeaders(token),
       body: JSON.stringify({ campaignId, characterName }),
     });
-    if (!response.ok) throw new Error('Failed to add player');
+    if (!response.ok) throw new Error('Não foi possível adicionar o jogador');
   },
 
   // --- Sessions ---
@@ -124,7 +140,7 @@ export const ApiService = {
     const response = await fetch(`${BASE_URL}/Session/summaries/${campaignId}`, {
       headers: getHeaders(token),
     });
-    if (!response.ok) throw new Error('Failed to fetch session summaries');
+    if (!response.ok) throw new Error('Não foi possível carregar o resumo das sessões');
     return response.json();
   },
 
@@ -140,7 +156,7 @@ export const ApiService = {
       headers: getHeaders(token),
       body: JSON.stringify({ campaignId, sessionNumber, title, description }),
     });
-    if (!response.ok) throw new Error('Failed to save session');
+    if (!response.ok) throw new Error('Não foi possível salvar a sessão');
   },
 
   deleteSession: async (campaignId: string, sessionNumber: number, token?: string): Promise<void> => {
@@ -148,7 +164,7 @@ export const ApiService = {
       method: 'DELETE',
       headers: getHeaders(token),
     });
-    if (!response.ok) throw new Error('Failed to delete session');
+    if (!response.ok) throw new Error('Não foi possível excluir a sessão');
   },
 
   // --- Logs ---
@@ -165,7 +181,7 @@ export const ApiService = {
       headers: getHeaders(token),
       body: JSON.stringify({ campaignId, sessionNumber, characterName, action, amount }),
     });
-    if (!response.ok) throw new Error('Failed to add log');
+    if (!response.ok) throw new Error('Não foi possível adicionar o registro');
   },
 
   updateLog: async (
@@ -180,7 +196,7 @@ export const ApiService = {
       headers: getHeaders(token),
       body: JSON.stringify({ characterName, action, amount }),
     });
-    if (!response.ok) throw new Error('Failed to update log');
+    if (!response.ok) throw new Error('Não foi possível atualizar o registro');
   },
 
   deleteLog: async (logId: string, token?: string): Promise<void> => {
@@ -188,14 +204,14 @@ export const ApiService = {
       method: 'DELETE',
       headers: getHeaders(token),
     });
-    if (!response.ok) throw new Error('Failed to delete log');
+    if (!response.ok) throw new Error('Não foi possível excluir o registro');
   },
 
   getMvps: async (campaignId: string, token?: string): Promise<MvpData[]> => {
     const response = await fetch(`${BASE_URL}/Session/mvp/${campaignId}`, {
       headers: getHeaders(token),
     });
-    if (!response.ok) throw new Error('Failed to fetch MVPs');
+    if (!response.ok) throw new Error('Não foi possível carregar os destaques');
     return response.json();
   },
 
@@ -203,7 +219,7 @@ export const ApiService = {
     const response = await fetch(`${BASE_URL}/Session/logs/${campaignId}`, {
       headers: getHeaders(token),
     });
-    if (!response.ok) throw new Error('Failed to fetch all logs');
+    if (!response.ok) throw new Error('Não foi possível carregar todos os registros');
     return response.json();
   },
 
@@ -211,7 +227,7 @@ export const ApiService = {
     const response = await fetch(`${BASE_URL}/Session/logs/${campaignId}/${sessionNumber}`, {
       headers: getHeaders(token),
     });
-    if (!response.ok) throw new Error('Failed to fetch session logs');
+    if (!response.ok) throw new Error('Não foi possível carregar os registros da sessão');
     return response.json();
   }
 };

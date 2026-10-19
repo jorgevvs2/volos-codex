@@ -27,8 +27,7 @@ namespace VolosCodex.Infrastructure.ExternalServices
         {
             try 
             {
-                // ATUALIZADO: Usando o ID que seu log confirmou estar disponível
-                const string modelId = "models/gemini-2.5-flash";
+                const string modelId = "models/gemini-3.5-flash-lite";
                 
                 _logger.LogDebug("Sending request to Gemini API (Model: {ModelId})...", modelId);
 

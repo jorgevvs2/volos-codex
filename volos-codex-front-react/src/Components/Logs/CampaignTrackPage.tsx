@@ -38,6 +38,7 @@ const CampaignTrackPage: React.FC = () => {
   const [currentCampaign, setCurrentCampaign] = useState<Partial<Campaign>>({ name: '', system: RpgSystem.DnD5 });
   const [playersInput, setPlayersInput] = useState<string>(''); // Comma separated for now
   const [gmEmailInput, setGmEmailInput] = useState<string>('');
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
 
   useEffect(() => {
     if (token) {
@@ -52,7 +53,7 @@ const CampaignTrackPage: React.FC = () => {
       setCampaigns(data);
     } catch (err) {
       console.error(err);
-      setError("Failed to load campaigns.");
+      setError("Não foi possível carregar as campanhas.");
     } finally {
       setLoading(false);
     }
@@ -63,6 +64,7 @@ const CampaignTrackPage: React.FC = () => {
     setCurrentCampaign({ name: '', system: RpgSystem.DnD5 });
     setPlayersInput('');
     setGmEmailInput(user?.email || '');
+    setSelectedImage(null);
     setOpenDialog(true);
   };
 
@@ -70,6 +72,7 @@ const CampaignTrackPage: React.FC = () => {
     e.stopPropagation();
     setIsEditing(true);
     setCurrentCampaign(campaign);
+    setSelectedImage(null);
     // Fetch players for this campaign to populate input
     fetchPlayers(campaign.id);
     setOpenDialog(true);
@@ -83,7 +86,7 @@ const CampaignTrackPage: React.FC = () => {
         fetchCampaigns(); // Refresh
       } catch (err) {
         console.error(err);
-        alert("Failed to delete campaign.");
+        alert("Não foi possível excluir a campanha.");
       }
     }
   };
@@ -111,11 +114,14 @@ const CampaignTrackPage: React.FC = () => {
             console.log(`Skipping player ${player} (likely exists)`);
           }
         }
+        if (selectedImage) {
+          await ApiService.uploadCampaignImage(currentCampaign.id, selectedImage, token || undefined);
+        }
       } else {
         // Create Mode
         const newCamp = await ApiService.createCampaign(
           guildId, 
-          currentCampaign.name || 'New Campaign', 
+          currentCampaign.name || 'Nova campanha', 
           currentCampaign.system ?? RpgSystem.DnD5, 
           gmEmailInput || undefined,
           token || undefined
@@ -129,6 +135,10 @@ const CampaignTrackPage: React.FC = () => {
              console.error(`Failed to add player ${player}`, e);
           }
         }
+
+        if (selectedImage) {
+          await ApiService.uploadCampaignImage(newCamp.id, selectedImage, token || undefined);
+        }
         
         setCampaigns([...campaigns, newCamp]);
       }
@@ -136,7 +146,7 @@ const CampaignTrackPage: React.FC = () => {
       fetchCampaigns(); // Refresh
     } catch (err) {
       console.error(err);
-      alert("Failed to save campaign.");
+      alert("Não foi possível salvar a campanha.");
     }
   };
 
@@ -153,7 +163,7 @@ const CampaignTrackPage: React.FC = () => {
   if (!user) {
     return (
       <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert severity="warning">Please log in to manage your campaigns.</Alert>
+        <Alert severity="warning">Entre para gerenciar suas campanhas.</Alert>
       </Container>
     );
   }
@@ -162,7 +172,7 @@ const CampaignTrackPage: React.FC = () => {
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
         <Typography variant="h3" component="h1" sx={{ fontWeight: 'bold' }}>
-          Campaign Track
+          Acompanhamento de campanhas
         </Typography>
         <Button 
           variant="contained" 
@@ -170,7 +180,7 @@ const CampaignTrackPage: React.FC = () => {
           onClick={handleCreateClick}
           size="large"
         >
-          New Campaign
+          Nova campanha
         </Button>
       </Box>
 
@@ -201,7 +211,7 @@ const CampaignTrackPage: React.FC = () => {
                   <CardMedia
                     component="img"
                     height="140"
-                    image={CAMPAIGN_IMAGE}
+                    image={campaign.imageUrl || CAMPAIGN_IMAGE}
                     alt={campaign.name}
                   />
                   <CardContent sx={{ flexGrow: 1 }}>
@@ -210,7 +220,7 @@ const CampaignTrackPage: React.FC = () => {
                     </Typography>
                     <Box sx={{ mt: 1 }}>
                       <Chip 
-                        label={systemLabels[campaign.system] || 'Unknown System'} 
+                        label={systemLabels[campaign.system] || 'Sistema desconhecido'} 
                         size="small" 
                         variant="outlined" 
                       /> 
@@ -243,10 +253,10 @@ const CampaignTrackPage: React.FC = () => {
             <Grid item xs={12}>
               <Box sx={{ textAlign: 'center', py: 8, bgcolor: 'background.paper', borderRadius: 2 }}>
                 <Typography variant="h6" color="text.secondary" gutterBottom>
-                  No campaigns found.
+                  Nenhuma campanha encontrada.
                 </Typography>
                 <Button variant="outlined" startIcon={<AddIcon />} onClick={handleCreateClick}>
-                  Create your first campaign
+                  Crie sua primeira campanha
                 </Button>
               </Box>
             </Grid>
@@ -256,28 +266,28 @@ const CampaignTrackPage: React.FC = () => {
 
       {/* Create/Edit Dialog */}
       <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>{isEditing ? 'Edit Campaign' : 'New Campaign'}</DialogTitle>
+        <DialogTitle>{isEditing ? 'Editar campanha' : 'Nova campanha'}</DialogTitle>
         <DialogContent>
           <TextField
             autoFocus
             margin="dense"
-            label="Campaign Name"
+            label="Nome da campanha"
             fullWidth
             variant="outlined"
             value={currentCampaign.name}
             onChange={(e) => setCurrentCampaign({ ...currentCampaign, name: e.target.value })}
             sx={{ mb: 2 }}
             disabled={isEditing}
-            helperText={isEditing ? "Campaign name cannot be changed yet." : ""}
+            helperText={isEditing ? "O nome da campanha ainda não pode ser alterado." : ""}
           />
           
           {!isEditing && (
             <>
               <FormControl fullWidth margin="dense" sx={{ mb: 2 }}>
-                <InputLabel>RPG System</InputLabel>
+                <InputLabel>Sistema de RPG</InputLabel>
                 <Select
                   value={currentCampaign.system ?? RpgSystem.DnD5}
-                  label="RPG System"
+                  label="Sistema de RPG"
                   onChange={(e) => setCurrentCampaign({ ...currentCampaign, system: Number(e.target.value) })}
                 >
                   {Object.entries(systemLabels).map(([value, label]) => (
@@ -290,32 +300,49 @@ const CampaignTrackPage: React.FC = () => {
 
               <TextField
                 margin="dense"
-                label="Game Master Email"
+                label="E-mail do mestre"
                 fullWidth
                 variant="outlined"
                 value={gmEmailInput}
                 onChange={(e) => setGmEmailInput(e.target.value)}
-                helperText="The email of the user who will manage this campaign."
+                helperText="O e-mail da pessoa que gerenciará esta campanha."
                 sx={{ mb: 2 }}
               />
             </>
           )}
 
+          <Button
+            component="label"
+            variant="outlined"
+            sx={{ mt: 1, mb: 2 }}
+          >
+            {selectedImage ? selectedImage.name : 'Escolher imagem da campanha'}
+            <input
+              hidden
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => setSelectedImage(e.target.files?.[0] || null)}
+            />
+          </Button>
+          <Typography variant="caption" display="block" color="text.secondary" sx={{ mb: 2 }}>
+            JPEG, PNG ou WebP de até 5 MB.
+          </Typography>
+
           <TextField
             margin="dense"
-            label="Players / Characters (comma separated)"
+            label="Jogadores / personagens (separados por vírgula)"
             fullWidth
             variant="outlined"
             value={playersInput}
             onChange={(e) => setPlayersInput(e.target.value)}
-            helperText="Add new characters separated by commas. Existing characters are preserved."
+            helperText="Adicione novos personagens separados por vírgulas. Os existentes serão mantidos."
             multiline
             rows={2}
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenDialog(false)}>Cancel</Button>
-          <Button onClick={handleSave} variant="contained">Save</Button>
+          <Button onClick={() => setOpenDialog(false)}>Cancelar</Button>
+          <Button onClick={handleSave} variant="contained">Salvar</Button>
         </DialogActions>
       </Dialog>
     </Container>

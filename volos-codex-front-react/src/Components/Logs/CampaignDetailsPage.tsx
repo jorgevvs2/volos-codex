@@ -60,7 +60,7 @@ const CampaignDetailsPage: React.FC = () => {
       setPlayers(playersData);
     } catch (err) {
       console.error(err);
-      setError("Failed to load campaign data.");
+      setError("Não foi possível carregar os dados da campanha.");
     } finally {
       setLoading(false);
     }
@@ -89,7 +89,7 @@ const CampaignDetailsPage: React.FC = () => {
       setOpenSessionDialog(false);
     } catch (err) {
       console.error(err);
-      alert("Failed to save session");
+      alert("Não foi possível salvar a sessão.");
     }
   };
 
@@ -109,7 +109,7 @@ const CampaignDetailsPage: React.FC = () => {
       setOpenLogDialog(false);
     } catch (err) {
       console.error(err);
-      alert("Failed to add log");
+      alert("Não foi possível adicionar o registro.");
     }
   };
 
@@ -122,14 +122,14 @@ const CampaignDetailsPage: React.FC = () => {
 
   const handleDeleteSessionClick = async (e: React.MouseEvent, sessionNumber: number) => {
     e.stopPropagation();
-    if (window.confirm(`Are you sure you want to delete Session ${sessionNumber}? This will delete all logs for this session.`)) {
+    if (window.confirm(`Deseja realmente excluir a sessão ${sessionNumber}? Todos os registros desta sessão serão excluídos.`)) {
       if (!campaignId) return;
       try {
         await ApiService.deleteSession(campaignId, sessionNumber, token || undefined);
         fetchCampaignData(campaignId);
       } catch (err) {
         console.error(err);
-        alert("Failed to delete session.");
+        alert("Não foi possível excluir a sessão.");
       }
     }
   };
@@ -147,19 +147,19 @@ const CampaignDetailsPage: React.FC = () => {
 
   // --- Render Helpers ---
   const actionToTitleMap: Record<string, string> = {
-    "causado": "⚔️ Damage Dealt",
-    "recebido": "🛡️ Damage Taken",
-    "cura": "❤️ Healing",
-    "eliminacao": "🎯 Kills",
-    "jogador_caido": "💀 Times Downed",
-    "critico_sucesso": "✨ Nat 20s",
-    "critico_falha": "💥 Nat 1s",
+    "causado": "⚔️ Dano causado",
+    "recebido": "🛡️ Dano recebido",
+    "cura": "❤️ Cura",
+    "eliminacao": "🎯 Eliminações",
+    "jogador_caido": "💀 Jogadores caídos",
+    "critico_sucesso": "✨ Acertos críticos",
+    "critico_falha": "💥 Falhas críticas",
   };
 
   if (!user) {
     return (
       <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert severity="warning">Please log in to view campaign details.</Alert>
+        <Alert severity="warning">Entre para visualizar os detalhes da campanha.</Alert>
       </Container>
     );
   }
@@ -171,15 +171,15 @@ const CampaignDetailsPage: React.FC = () => {
         onClick={() => navigate('/logs')}
         sx={{ mb: 2 }}
       >
-        Back to Campaigns
+        Voltar para campanhas
       </Button>
 
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
         <Typography variant="h3" component="h1">
-          {campaign?.name || 'Campaign Details'}
+          {campaign?.name || 'Detalhes da campanha'}
         </Typography>
         <Button variant="outlined" onClick={() => setOpenLogsViewDialog(true)}>
-          View All Logs
+          Ver todos os registros
         </Button>
       </Box>
 
@@ -195,9 +195,9 @@ const CampaignDetailsPage: React.FC = () => {
           <Grid item xs={12} md={4}>
             <Paper elevation={2} sx={{ p: 3, height: '100%' }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                <Typography variant="h5">Hall of Fame</Typography>
+                <Typography variant="h5">Galeria de destaques</Typography>
                 <Button size="small" startIcon={<AddIcon />} onClick={() => setOpenLogDialog(true)}>
-                  Add Log
+                  Adicionar registro
                 </Button>
               </Box>
               
@@ -213,7 +213,7 @@ const CampaignDetailsPage: React.FC = () => {
                   </Box>
                 )) : (
                   <Typography color="text.secondary" align="center">
-                    No logs recorded yet.
+                    Nenhum registro realizado ainda.
                   </Typography>
                 )}
               </Box>
@@ -223,10 +223,10 @@ const CampaignDetailsPage: React.FC = () => {
           {/* Session Summaries */}
           <Grid item xs={12} md={8}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Typography variant="h4">Chronicles</Typography>
+              <Typography variant="h4">Crônicas</Typography>
               {isGameMaster() && (
                 <Button variant="contained" startIcon={<AddIcon />} onClick={handleNewSessionClick}>
-                  New Session
+                  Nova sessão
                 </Button>
               )}
             </Box>
@@ -259,14 +259,14 @@ const CampaignDetailsPage: React.FC = () => {
                     </Box>
                   )}
                   <Typography variant="h6" color="primary">
-                    Session {session.sessionNumber}: {session.title}
+                    Sessão {session.sessionNumber}: {session.title}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mt: 1, whiteSpace: 'pre-wrap' }}>
                     {session.description}
                   </Typography>
                 </Paper>
               )) : (
-                <Typography color="text.secondary">No sessions recorded for this campaign.</Typography>
+                <Typography color="text.secondary">Nenhuma sessão registrada para esta campanha.</Typography>
               )}
             </Box>
           </Grid>
@@ -277,11 +277,11 @@ const CampaignDetailsPage: React.FC = () => {
 
       {/* Session Dialog */}
       <Dialog open={openSessionDialog} onClose={() => setOpenSessionDialog(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>{isEditingSession ? 'Edit Session' : 'New Session'}</DialogTitle>
+        <DialogTitle>{isEditingSession ? 'Editar sessão' : 'Nova sessão'}</DialogTitle>
         <DialogContent>
           <TextField
             margin="dense"
-            label="Session Number"
+            label="Número da sessão"
             type="number"
             fullWidth
             value={sessionForm.sessionNumber}
@@ -290,14 +290,14 @@ const CampaignDetailsPage: React.FC = () => {
           />
           <TextField
             margin="dense"
-            label="Title"
+            label="Título"
             fullWidth
             value={sessionForm.title}
             onChange={(e) => setSessionForm({ ...sessionForm, title: e.target.value })}
           />
           <TextField
             margin="dense"
-            label="Description"
+            label="Descrição"
             fullWidth
             multiline
             rows={4}
@@ -306,18 +306,18 @@ const CampaignDetailsPage: React.FC = () => {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenSessionDialog(false)}>Cancel</Button>
-          <Button onClick={handleSaveSession} variant="contained">Save</Button>
+          <Button onClick={() => setOpenSessionDialog(false)}>Cancelar</Button>
+          <Button onClick={handleSaveSession} variant="contained">Salvar</Button>
         </DialogActions>
       </Dialog>
 
       {/* Add Log Dialog */}
       <Dialog open={openLogDialog} onClose={() => setOpenLogDialog(false)}>
-        <DialogTitle>Add Session Log</DialogTitle>
+        <DialogTitle>Adicionar registro da sessão</DialogTitle>
         <DialogContent>
           <TextField
             margin="dense"
-            label="Session Number"
+            label="Número da sessão"
             type="number"
             fullWidth
             value={logForm.sessionNumber}
@@ -326,7 +326,7 @@ const CampaignDetailsPage: React.FC = () => {
           <TextField
             select
             margin="dense"
-            label="Character Name"
+            label="Nome do personagem"
             fullWidth
             value={logForm.characterName}
             onChange={(e) => setLogForm({ ...logForm, characterName: e.target.value })}
@@ -343,7 +343,7 @@ const CampaignDetailsPage: React.FC = () => {
           <TextField
             select
             margin="dense"
-            label="Action"
+            label="Ação"
             fullWidth
             value={logForm.action}
             onChange={(e) => setLogForm({ ...logForm, action: e.target.value })}
@@ -359,7 +359,7 @@ const CampaignDetailsPage: React.FC = () => {
           </TextField>
           <TextField
             margin="dense"
-            label="Amount"
+            label="Quantidade"
             type="number"
             fullWidth
             value={logForm.amount}
@@ -367,18 +367,18 @@ const CampaignDetailsPage: React.FC = () => {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenLogDialog(false)}>Cancel</Button>
-          <Button onClick={handleAddLog} variant="contained">Add Log</Button>
+          <Button onClick={() => setOpenLogDialog(false)}>Cancelar</Button>
+          <Button onClick={handleAddLog} variant="contained">Adicionar registro</Button>
         </DialogActions>
       </Dialog>
 
       {/* View All Logs Dialog */}
       <Dialog open={openLogsViewDialog} onClose={() => setOpenLogsViewDialog(false)} maxWidth="md" fullWidth>
-        <DialogTitle>All Logs</DialogTitle>
+        <DialogTitle>Todos os registros</DialogTitle>
         <DialogContent dividers>
           <Box sx={{ maxHeight: '60vh', overflow: 'auto' }}>
             {logs.length === 0 ? (
-              <Typography>No logs found.</Typography>
+              <Typography>Nenhum registro encontrado.</Typography>
             ) : (
               logs.map((log) => (
                 <Box key={log.id} sx={{ display: 'flex', justifyContent: 'space-between', p: 1, borderBottom: '1px solid #eee' }}>
@@ -394,7 +394,7 @@ const CampaignDetailsPage: React.FC = () => {
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenLogsViewDialog(false)}>Close</Button>
+          <Button onClick={() => setOpenLogsViewDialog(false)}>Fechar</Button>
         </DialogActions>
       </Dialog>
 

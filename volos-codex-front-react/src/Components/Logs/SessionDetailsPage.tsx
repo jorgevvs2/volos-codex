@@ -14,13 +14,13 @@ import { useAuth } from '../../Contexts/AuthContext';
 import { ApiService, LogEntry, CampaignPlayer } from '../../Services/api';
 
 const actionToTitleMap: Record<string, string> = {
-  "causado": "⚔️ Damage Dealt",
-  "recebido": "🛡️ Damage Taken",
-  "cura": "❤️ Healing",
-  "eliminacao": "🎯 Kills",
-  "jogador_caido": "💀 Times Downed",
-  "critico_sucesso": "✨ Nat 20s",
-  "critico_falha": "💥 Nat 1s",
+  "causado": "⚔️ Dano causado",
+  "recebido": "🛡️ Dano recebido",
+  "cura": "❤️ Cura",
+  "eliminacao": "🎯 Eliminações",
+  "jogador_caido": "💀 Jogadores caídos",
+  "critico_sucesso": "✨ Acertos críticos",
+  "critico_falha": "💥 Falhas críticas",
 };
 
 const SessionDetailsPage: React.FC = () => {
@@ -64,7 +64,7 @@ const SessionDetailsPage: React.FC = () => {
       setPlayers(playersData);
     } catch (err) {
       console.error(err);
-      setError("Failed to load session data.");
+      setError("Não foi possível carregar os dados da sessão.");
     } finally {
       setLoading(false);
     }
@@ -76,13 +76,13 @@ const SessionDetailsPage: React.FC = () => {
   };
 
   const handleDeleteClick = async (id: string) => {
-    if (window.confirm('Are you sure you want to delete this log?')) {
+    if (window.confirm('Deseja realmente excluir este registro?')) {
       try {
         await ApiService.deleteLog(id, token || undefined);
         fetchData(); // Refresh logs
       } catch (err) {
         console.error(err);
-        alert("Failed to delete log.");
+        alert("Não foi possível excluir o registro.");
       }
     }
   };
@@ -102,7 +102,7 @@ const SessionDetailsPage: React.FC = () => {
         setEditingLog(null);
       } catch (err) {
         console.error(err);
-        alert("Failed to update log.");
+        alert("Não foi possível atualizar o registro.");
       }
     }
   };
@@ -127,7 +127,7 @@ const SessionDetailsPage: React.FC = () => {
       setNewLogForm({ characterName: '', action: 'causado', amount: 0 });
     } catch (err) {
       console.error(err);
-      alert("Failed to add log.");
+      alert("Não foi possível adicionar o registro.");
     }
   };
 
@@ -138,20 +138,20 @@ const SessionDetailsPage: React.FC = () => {
           startIcon={<ArrowBackIcon />} 
           onClick={() => navigate(`/logs/${campaignId}`)}
         >
-          Back to Campaign
+          Voltar para a campanha
         </Button>
       </Box>
 
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Typography variant="h4">
-          Session {sessionNumber} Logs
+          Registros da sessão {sessionNumber}
         </Typography>
         <Button 
           variant="contained" 
           startIcon={<AddIcon />} 
           onClick={() => setOpenAddDialog(true)}
         >
-          Add Log
+          Adicionar registro
         </Button>
       </Box>
 
@@ -166,10 +166,10 @@ const SessionDetailsPage: React.FC = () => {
           <Table stickyHeader>
             <TableHead>
               <TableRow>
-                <TableCell>Character</TableCell>
-                <TableCell>Action</TableCell>
-                <TableCell align="right">Amount</TableCell>
-                <TableCell align="right">Actions</TableCell>
+                <TableCell>Personagem</TableCell>
+                <TableCell>Ação</TableCell>
+                <TableCell align="right">Quantidade</TableCell>
+                <TableCell align="right">Ações</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -191,7 +191,7 @@ const SessionDetailsPage: React.FC = () => {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} align="center">No logs found for this session.</TableCell>
+                  <TableCell colSpan={4} align="center">Nenhum registro encontrado para esta sessão.</TableCell>
                 </TableRow>
               )}
             </TableBody>
@@ -201,14 +201,14 @@ const SessionDetailsPage: React.FC = () => {
 
       {/* Edit Dialog */}
       <Dialog open={openEditDialog} onClose={() => setOpenEditDialog(false)}>
-        <DialogTitle>Edit Log Entry</DialogTitle>
+        <DialogTitle>Editar registro</DialogTitle>
         <DialogContent>
           {editingLog && (
             <>
               <TextField
                 select
                 margin="dense"
-                label="Character Name"
+                label="Nome do personagem"
                 fullWidth
                 value={editingLog.characterName}
                 onChange={(e) => setEditingLog({ ...editingLog, characterName: e.target.value })}
@@ -223,10 +223,10 @@ const SessionDetailsPage: React.FC = () => {
                 ))}
               </TextField>
               <FormControl fullWidth margin="dense">
-                <InputLabel>Action</InputLabel>
+                <InputLabel>Ação</InputLabel>
                 <Select
                   value={editingLog.action}
-                  label="Action"
+                  label="Ação"
                   onChange={(e) => setEditingLog({ ...editingLog, action: e.target.value })}
                 >
                   {Object.entries(actionToTitleMap).map(([key, label]) => (
@@ -236,7 +236,7 @@ const SessionDetailsPage: React.FC = () => {
               </FormControl>
               <TextField
                 margin="dense"
-                label="Amount"
+                label="Quantidade"
                 type="number"
                 fullWidth
                 value={editingLog.amount}
@@ -246,20 +246,20 @@ const SessionDetailsPage: React.FC = () => {
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenEditDialog(false)}>Cancel</Button>
-          <Button onClick={handleSaveEdit} variant="contained">Save</Button>
+          <Button onClick={() => setOpenEditDialog(false)}>Cancelar</Button>
+          <Button onClick={handleSaveEdit} variant="contained">Salvar</Button>
         </DialogActions>
       </Dialog>
 
       {/* Add Dialog */}
       <Dialog open={openAddDialog} onClose={() => setOpenAddDialog(false)}>
-        <DialogTitle>Add New Log</DialogTitle>
+        <DialogTitle>Adicionar novo registro</DialogTitle>
         <DialogContent>
           <TextField
             select
             autoFocus
             margin="dense"
-            label="Character Name"
+            label="Nome do personagem"
             fullWidth
             value={newLogForm.characterName}
             onChange={(e) => setNewLogForm({ ...newLogForm, characterName: e.target.value })}
@@ -267,7 +267,7 @@ const SessionDetailsPage: React.FC = () => {
               native: true,
             }}
           >
-            <option value="" disabled>Select Character</option>
+            <option value="" disabled>Selecione um personagem</option>
             {players.map((player) => (
               <option key={player.id} value={player.characterName}>
                 {player.characterName}
@@ -275,10 +275,10 @@ const SessionDetailsPage: React.FC = () => {
             ))}
           </TextField>
           <FormControl fullWidth margin="dense">
-            <InputLabel>Action</InputLabel>
+            <InputLabel>Ação</InputLabel>
             <Select
               value={newLogForm.action}
-              label="Action"
+              label="Ação"
               onChange={(e) => setNewLogForm({ ...newLogForm, action: e.target.value })}
             >
               {Object.entries(actionToTitleMap).map(([key, label]) => (
@@ -288,7 +288,7 @@ const SessionDetailsPage: React.FC = () => {
           </FormControl>
           <TextField
             margin="dense"
-            label="Amount"
+            label="Quantidade"
             type="number"
             fullWidth
             value={newLogForm.amount}
@@ -296,8 +296,8 @@ const SessionDetailsPage: React.FC = () => {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenAddDialog(false)}>Cancel</Button>
-          <Button onClick={handleAddLog} variant="contained" disabled={!newLogForm.characterName}>Add</Button>
+          <Button onClick={() => setOpenAddDialog(false)}>Cancelar</Button>
+          <Button onClick={handleAddLog} variant="contained" disabled={!newLogForm.characterName}>Adicionar</Button>
         </DialogActions>
       </Dialog>
     </Container>

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using VolosCodex.Application.Handlers;
 using VolosCodex.Application.Requests;
 using VolosCodex.Application.Services;
+using VolosCodex.Domain;
 using VolosCodex.Domain.Entities;
 using VolosCodex.Domain.Interfaces;
 
@@ -32,8 +33,10 @@ namespace VolosCodex.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> AskQuestion([FromBody] QuestionRequest request)
         {
+            const RpgSystem system = RpgSystem.DnD2024;
+
             // 1. Get Answer from AI
-            var answer = await _questionHandler.HandleQuestionAsync(request.Prompt, request.System);
+            var answer = await _questionHandler.HandleQuestionAsync(request.Prompt, system);
             Guid? returnedSessionId = request.SessionId;
 
             // 2. If user is authenticated, save history

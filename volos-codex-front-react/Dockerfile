@@ -1,8 +1,10 @@
 # Stage 1: Build the React application
-FROM node:18-alpine AS build
+FROM node:20-alpine AS build
 WORKDIR /app
+ARG REACT_APP_GOOGLE_CLIENT_ID
+ENV REACT_APP_GOOGLE_CLIENT_ID=$REACT_APP_GOOGLE_CLIENT_ID
 COPY package*.json ./
-RUN npm install
+RUN npm cache clean --force && npm install --prefer-online
 COPY . .
 RUN npm run build
 

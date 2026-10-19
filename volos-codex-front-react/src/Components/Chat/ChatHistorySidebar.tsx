@@ -65,12 +65,12 @@ const ChatHistorySidebar: React.FC<ChatHistorySidebarProps> = ({
             }
           }}
         >
-          New Chat
+          Nova conversa
         </Button>
       </Box>
 
       <Typography variant="subtitle2" sx={{ px: 3, py: 1, color: 'text.secondary', fontWeight: 600 }}>
-        Recent
+        Recentes
       </Typography>
 
       <List sx={{ flexGrow: 1, overflowY: 'auto', px: 1 }}>
@@ -103,7 +103,7 @@ const ChatHistorySidebar: React.FC<ChatHistorySidebarProps> = ({
         ))}
         {sessions.length === 0 && (
           <Box sx={{ p: 2, textAlign: 'center', color: 'text.secondary' }}>
-            <Typography variant="body2">No history yet.</Typography>
+            <Typography variant="body2">Ainda não há histórico.</Typography>
           </Box>
         )}
       </List>

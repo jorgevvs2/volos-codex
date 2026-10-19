@@ -33,7 +33,7 @@ const Home: React.FC = () => {
             Volo's Codex
           </Typography>
           <Typography variant="h5" color="text.secondary" sx={{ mb: 6, maxWidth: '700px', fontStyle: 'italic' }}>
-            "Your intelligent companion for the realms of imagination. Search ancient tomes, chronicle your adventures, and master the rules."
+            "Seu companheiro inteligente nos reinos da imaginação. Pesquise tomos antigos, registre suas aventuras e domine as regras."
           </Typography>
           
           <Box sx={{ display: 'flex', gap: 3, flexDirection: { xs: 'column', sm: 'row' } }}>
@@ -49,7 +49,7 @@ const Home: React.FC = () => {
                 border: `1px solid ${theme.palette.primary.dark}`,
               }}
             >
-              Consult the Oracle
+              Consultar o Oráculo
             </Button>
 
             <Button 
@@ -71,13 +71,13 @@ const Home: React.FC = () => {
                 }
               }}
             >
-              Open Chronicles
+              Abrir Crônicas
             </Button>
           </Box>
         </Box>
 
         <Grid container spacing={3} justifyContent="center" sx={{ mt: 4 }}>
-          {['D&D 5e', 'D&D 2024', 'Daggerheart', 'Iron Kingdoms'].map((system) => (
+          {['D&D 5e', 'D&D 2024', 'Daggerheart', 'Reinos de Ferro'].map((system) => (
             <Grid item key={system}>
               <Paper elevation={3} sx={{ 
                 px: 4, 
@@ -102,7 +102,7 @@ const Home: React.FC = () => {
       {/* Footer */}
       <Box component="footer" sx={{ mt: 'auto', py: 3, opacity: 0.7 }}>
         <Typography variant="body2" color="text.secondary">
-          Forged by jorgevvs
+          Forjado por jorgevvs
         </Typography>
       </Box>
     </Box>

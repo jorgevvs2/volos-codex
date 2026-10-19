@@ -81,7 +81,7 @@ const Header: React.FC<HeaderProps> = ({ activeSection = 'chat', toggleColorMode
             onClick={() => navigate('/chat')}
             sx={getButtonStyle('chat')}
           >
-            Chat
+            Conversa
           </Button>
 
           <Button 
@@ -89,7 +89,7 @@ const Header: React.FC<HeaderProps> = ({ activeSection = 'chat', toggleColorMode
             onClick={() => navigate('/logs')}
             sx={getButtonStyle('logs')}
           >
-            Campaigns
+            Campanhas
           </Button>
           
           <Box sx={{ width: '1px', height: '24px', bgcolor: 'divider', mx: 2 }} />
@@ -128,13 +128,14 @@ const Header: React.FC<HeaderProps> = ({ activeSection = 'chat', toggleColorMode
                 }}
               >
                 <MenuItem disabled sx={{ opacity: 0.7, fontSize: '0.8rem' }}>{user.email}</MenuItem>
-                <MenuItem onClick={handleLogout}>Logout</MenuItem>
+                <MenuItem onClick={handleLogout}>Sair</MenuItem>
               </Menu>
             </Box>
           ) : (
             <GoogleLogin
               onSuccess={handleLoginSuccess}
               onError={() => console.log('Login Failed')}
+              locale="pt-BR"
               useOneTap
               theme={mode === 'dark' ? 'filled_black' : 'outline'}
               shape="pill"

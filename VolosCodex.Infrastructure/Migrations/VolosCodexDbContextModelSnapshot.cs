@@ -35,8 +35,15 @@ namespace VolosCodex.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("GameMasterId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("GuildId")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ImageUrl")
                         .HasColumnType("text");
 
                     b.Property<bool>("IsActive")
