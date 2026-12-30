@@ -13,7 +13,7 @@ services:
       - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=voloscodex;Username=postgres;Password=volos_secret
       - Redis__ConnectionString=redis:6379
       - Llm__BaseUrl=http://ollama:11434
-      - Llm__Model=${LLM_MODEL:-qwen2.5:3b-instruct}
+      - Llm__Model=${LLM_MODEL:-gemma4:e4b}
       - Authentication__Google__ClientId=${GOOGLE_CLIENT_ID}
       - Rag__BaseUrl=http://rag-service:8000
     volumes:
@@ -32,8 +32,16 @@ services:
   ollama:
     image: ollama/ollama:latest
     restart: unless-stopped
+    # NVIDIA GPU (Docker Desktop/WSL2 or nvidia-container-toolkit). Remove this block on a CPU-only host.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     environment:
-      - LLM_MODEL=${LLM_MODEL:-qwen2.5:3b-instruct}
+      - LLM_MODEL=${LLM_MODEL:-gemma4:e4b}
       - OLLAMA_KEEP_ALIVE=30m
     entrypoint: ["/bin/sh", "-c", "ollama serve & pid=$$!; until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull $$LLM_MODEL; wait $$pid"]
     volumes:

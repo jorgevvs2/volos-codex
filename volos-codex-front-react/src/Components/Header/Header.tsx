@@ -1,11 +1,16 @@
 import React from 'react';
-import { AppBar, Toolbar, Typography, Button, Box, IconButton, Avatar, Menu, MenuItem, Tooltip, useTheme } from '@mui/material';
-import AutoStoriesIcon from '@mui/icons-material/AutoStories';
-import Brightness4Icon from '@mui/icons-material/Brightness4';
-import Brightness7Icon from '@mui/icons-material/Brightness7';
-import { GoogleLogin } from '@react-oauth/google';
+import { AppBar, Box, IconButton, Avatar, Menu, MenuItem, Tooltip, useTheme, useMediaQuery } from '@mui/material';
+import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
+import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
+import { Link } from 'react-router-dom';
+import GoogleSignInButton from './GoogleSignInButton';
 import { useAuth } from '../../Contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useI18n } from '../../i18n/LanguageContext';
+import LanguageSwitcher from '../../i18n/LanguageSwitcher';
+import { displayFont } from '../../theme';
+
+// REPLACE WITH YOUR ACTUAL CLIENT ID
+const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || "YOUR_GOOGLE_CLIENT_ID_HERE";
 
 interface HeaderProps {
   activeSection?: string;
@@ -16,133 +21,115 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ activeSection = 'chat', toggleColorMode, mode }) => {
   const { user, handleLoginSuccess, logout } = useAuth();
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
-  const navigate = useNavigate();
   const theme = useTheme();
-
-  const handleMenu = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleClose = () => {
-    setAnchorEl(null);
-  };
+  const { lang, t } = useI18n();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
   const handleLogout = () => {
-    handleClose();
+    setAnchorEl(null);
     logout();
   };
 
-  const getButtonStyle = (sectionName: string) => ({
-    borderRadius: 4,
-    textTransform: 'uppercase',
-    fontWeight: 700,
-    letterSpacing: '0.05em',
-    mx: 1,
-    display: { xs: 'none', sm: 'block' },
-    ...(activeSection === sectionName ? {
-      bgcolor: 'primary.main',
-      color: 'primary.contrastText',
-      '&:hover': {
-        bgcolor: 'primary.dark',
-      }
-    } : {
-      color: 'text.primary',
-      '&:hover': {
-        bgcolor: 'action.hover',
-        color: 'primary.main',
-      }
-    }),
-  });
+  const links = [
+    { section: 'chat', to: '/chat', label: t.header.chat },
+    { section: 'logs', to: '/logs', label: t.header.campaigns },
+  ];
 
   return (
-    <AppBar 
-      position="sticky" 
-      color="default" 
-      elevation={4} 
-      sx={{ 
-        bgcolor: 'background.paper',
-        borderBottom: `2px solid ${theme.palette.primary.main}`,
+    <AppBar
+      position="static"
+      elevation={0}
+      sx={{
+        flexShrink: 0,
+        bgcolor: 'codex.cover',
+        color: 'codex.onCover',
+        backgroundImage: 'none',
+        borderBottom: '1px solid',
+        borderColor: 'rgba(230, 234, 227, 0.18)',
+        '& :focus-visible': { outlineColor: theme.palette.codex.brass },
       }}
     >
-      <Toolbar sx={{ justifyContent: 'space-between' }}>
-        <Box 
-          sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer' }}
-          onClick={() => navigate('/')}
+      {/* On phones the navigation drops to its own row, so it is always reachable. */}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2, px: { xs: 2, sm: 3 }, minHeight: 64 }}>
+        <Box
+          component={Link}
+          to="/"
+          sx={{ fontFamily: displayFont, fontSize: '1.75rem', lineHeight: 1, color: 'inherit', textDecoration: 'none', mr: 'auto', whiteSpace: 'nowrap' }}
         >
-          <AutoStoriesIcon sx={{ color: 'primary.main', fontSize: 36 }} />
-          <Typography variant="h5" component="div" sx={{ color: 'text.primary', fontWeight: 700 }}>
-            Volo's Codex
-          </Typography>
+          Volo's Codex
         </Box>
-        
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <Button 
-            variant={activeSection === 'chat' ? 'contained' : 'text'}
-            onClick={() => navigate('/chat')}
-            sx={getButtonStyle('chat')}
-          >
-            Conversa
-          </Button>
 
-          <Button 
-            variant={activeSection === 'logs' ? 'contained' : 'text'}
-            onClick={() => navigate('/logs')}
-            sx={getButtonStyle('logs')}
-          >
-            Campanhas
-          </Button>
-          
-          <Box sx={{ width: '1px', height: '24px', bgcolor: 'divider', mx: 2 }} />
+        <Box
+          component="nav"
+          aria-label={t.header.mainNav}
+          sx={{ display: 'flex', alignSelf: 'stretch', order: { xs: 1, sm: 0 }, width: { xs: '100%', sm: 'auto' } }}
+        >
+          {links.map(({ section, to, label }) => (
+            <Box
+              key={section}
+              component={Link}
+              to={to}
+              aria-current={activeSection === section ? 'page' : undefined}
+              sx={{
+                flex: { xs: 1, sm: 'none' },
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 44,
+                px: 2,
+                fontSize: '1.125rem',
+                fontWeight: 500,
+                color: activeSection === section ? 'codex.onCover' : 'codex.onCoverMuted',
+                textDecoration: 'none',
+                borderBottom: '3px solid',
+                borderColor: activeSection === section ? 'codex.brass' : 'transparent',
+                '&:hover': { color: 'codex.onCover' },
+              }}
+            >
+              {label}
+            </Box>
+          ))}
+        </Box>
 
-          <IconButton sx={{ ml: 1, mr: 1 }} onClick={toggleColorMode} color="inherit">
-            {mode === 'dark' ? <Brightness7Icon /> : <Brightness4Icon />}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1 }}>
+          <LanguageSwitcher />
+
+          <IconButton onClick={toggleColorMode} color="inherit" aria-label={t.header.toggleTheme}>
+            {mode === 'dark' ? <LightModeOutlinedIcon /> : <DarkModeOutlinedIcon />}
           </IconButton>
 
-          {/* User Profile / Login */}
           {user ? (
-            <Box>
+            <>
               <Tooltip title={user.name}>
-                <IconButton onClick={handleMenu} sx={{ p: 0, ml: 1 }}>
-                  <Avatar alt={user.name} src={user.picture} sx={{ border: `2px solid ${theme.palette.primary.main}` }} />
+                <IconButton onClick={(e) => setAnchorEl(e.currentTarget)} aria-label={t.header.account} sx={{ p: 0.25 }}>
+                  <Avatar alt={user.name} src={user.picture} sx={{ width: 36, height: 36 }} />
                 </IconButton>
               </Tooltip>
               <Menu
                 id="menu-appbar"
                 anchorEl={anchorEl}
-                anchorOrigin={{
-                  vertical: 'bottom',
-                  horizontal: 'right',
-                }}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
                 keepMounted
-                transformOrigin={{
-                  vertical: 'top',
-                  horizontal: 'right',
-                }}
                 open={Boolean(anchorEl)}
-                onClose={handleClose}
-                PaperProps={{
-                  sx: {
-                    bgcolor: 'background.paper',
-                    border: `1px solid ${theme.palette.divider}`,
-                  }
-                }}
+                onClose={() => setAnchorEl(null)}
               >
-                <MenuItem disabled sx={{ opacity: 0.7, fontSize: '0.8rem' }}>{user.email}</MenuItem>
-                <MenuItem onClick={handleLogout}>Sair</MenuItem>
+                <MenuItem disabled>{user.email}</MenuItem>
+                <MenuItem onClick={handleLogout}>{t.header.logout}</MenuItem>
               </Menu>
-            </Box>
+            </>
           ) : (
-            <GoogleLogin
+            <GoogleSignInButton
+              clientId={GOOGLE_CLIENT_ID}
+              lang={lang}
               onSuccess={handleLoginSuccess}
               onError={() => console.log('Login Failed')}
-              locale="pt-BR"
-              useOneTap
+              type={isMobile ? 'icon' : 'standard'}
               theme={mode === 'dark' ? 'filled_black' : 'outline'}
-              shape="pill"
             />
           )}
         </Box>
-      </Toolbar>
+      </Box>
     </AppBar>
   );
 };

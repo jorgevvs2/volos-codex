@@ -1,23 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Box, 
-  Container, 
-  Paper, 
-  Typography, 
-  TextField, 
-  IconButton, 
-  Avatar, 
-  useTheme,
-  Tooltip,
-  Alert
-} from '@mui/material';
+import { Alert, Box, Button, IconButton, InputBase, Typography } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
-import SmartToyIcon from '@mui/icons-material/SmartToy';
-import PersonIcon from '@mui/icons-material/Person';
-import MenuIcon from '@mui/icons-material/Menu';
+import HistoryIcon from '@mui/icons-material/History';
+import { useLocation, useNavigate } from 'react-router-dom';
 import BotResponse from './BotResponse';
+import { groupEntries } from './chatEntries';
+import { serverSessionId } from './serverSessionId';
 import { useAuth } from '../../Contexts/AuthContext';
 import ChatHistorySidebar from './ChatHistorySidebar';
+import { useI18n } from '../../i18n/LanguageContext';
 
 interface Message {
   id: string;
@@ -32,12 +23,23 @@ interface ChatSessionData {
   timestamp: Date;
 }
 
+const pageWidth = { width: '100%', maxWidth: 960, mx: 'auto', px: { xs: 2, sm: 4 } };
+
 const ChatWindow: React.FC = () => {
-  const theme = useTheme();
   const { user, token } = useAuth();
+  const { lang, t } = useI18n();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Question typed on the home page: it opens a new conversation as soon as this page loads.
+  const pendingQuestion = useRef<string | null>(location.state?.question ?? null);
+  const startedFromHome = useRef(pendingQuestion.current !== null);
   
   // Sidebar State
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(
+    // On phones the history covers the page, so it starts closed.
+    () => typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 900px)').matches
+  );
   const [sessions, setSessions] = useState<ChatSessionData[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
 
@@ -46,7 +48,7 @@ const ChatWindow: React.FC = () => {
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false); // blocks input until the whole answer is received
   const [showTyping, setShowTyping] = useState(false); // dots shown only until the first streamed token arrives
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   // --- EFFECT: Load Sessions on Auth Change ---
   useEffect(() => {
@@ -58,6 +60,16 @@ const ChatWindow: React.FC = () => {
       loadSessionsFromLocalStorage();
     }
   }, [token]);
+
+  useEffect(() => {
+    const question = pendingQuestion.current;
+    if (!question) return;
+    pendingQuestion.current = null; // effects run twice in development
+    navigate('/chat', { replace: true, state: null }); // reloading must not ask again
+    sendQuestion(question, [], null).finally(() => {
+      startedFromHome.current = false;
+    });
+  }, []);
 
   // --- API Functions ---
   const fetchSessionsFromApi = async () => {
@@ -118,6 +130,8 @@ const ChatWindow: React.FC = () => {
         }));
         setSessions(loadedSessions);
         
+        if (startedFromHome.current) return; // keep the new conversation on screen
+
         if (loadedSessions.length > 0) {
           const session = parsed.find((s: any) => s.id === loadedSessions[0].id);
           if (session) {
@@ -128,7 +142,7 @@ const ChatWindow: React.FC = () => {
           startNewChat();
         }
       } catch (e) { console.error(e); startNewChat(); }
-    } else {
+    } else if (!startedFromHome.current) {
       startNewChat();
     }
   };
@@ -164,12 +178,22 @@ const ChatWindow: React.FC = () => {
 
   // --- Actions ---
 
+  const closeSidebarOnPhone = () => {
+    if (window.matchMedia('(max-width: 899.95px)').matches) setIsSidebarOpen(false);
+  };
+
+  const handleNewChat = () => {
+    closeSidebarOnPhone();
+    startNewChat();
+  };
+
   const startNewChat = () => {
     setCurrentSessionId(null);
     setMessages([]);
   };
 
   const handleSelectSession = (sessionId: string) => {
+    closeSidebarOnPhone();
     setCurrentSessionId(sessionId);
     if (token) {
       fetchMessagesFromApi(sessionId);
@@ -186,35 +210,41 @@ const ChatWindow: React.FC = () => {
   };
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Scroll only the message list: scrollIntoView would also scroll the clipped page containers.
+    const container = messagesContainerRef.current;
+    container?.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
   };
 
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
-  const handleSendMessage = async (e?: React.FormEvent) => {
+  const handleSendMessage = (e?: React.FormEvent) => {
     e?.preventDefault();
-    
-    if (!inputValue.trim() || isLoading) return;
 
+    if (!inputValue.trim() || isLoading) return;
+    setInputValue('');
+    sendQuestion(inputValue, messages, currentSessionId);
+  };
+
+  const sendQuestion = async (question: string, previousMessages: Message[], sessionId: string | null) => {
     const userMessage: Message = {
       id: Date.now().toString(),
-      text: inputValue,
+      text: question,
       sender: 'user',
       timestamp: new Date(),
     };
 
-    const updatedMessages = [...messages, userMessage];
+    const updatedMessages = [...previousMessages, userMessage];
     setMessages(updatedMessages);
-    setInputValue('');
     setIsLoading(true);
 
     try {
       const payload = {
         prompt: userMessage.text,
         sistema: 0,
-        sessionId: currentSessionId 
+        language: lang,
+        sessionId: serverSessionId(sessionId)
       };
 
       const headers: HeadersInit = {
@@ -256,7 +286,7 @@ const ChatWindow: React.FC = () => {
         } else if (evt.type === 'done') {
           streamState.sessionId = evt.sessionId ?? null;
         } else if (evt.type === 'error') {
-          throw new Error(evt.message || 'Erro ao gerar a resposta.');
+          throw new Error(evt.message || 'Failed to generate the answer.');
         }
       };
 
@@ -278,7 +308,7 @@ const ChatWindow: React.FC = () => {
       }
 
       // Update Session ID from response
-      let activeSessionId = currentSessionId;
+      let activeSessionId = sessionId;
       if (streamState.sessionId) {
         activeSessionId = streamState.sessionId;
         setCurrentSessionId(streamState.sessionId);
@@ -289,7 +319,7 @@ const ChatWindow: React.FC = () => {
 
       const botMessage: Message = {
         id: botId,
-        text: botResponseText || "Desculpe, recebi uma resposta vazia.",
+        text: botResponseText || t.chat.emptyAnswer,
         sender: 'bot',
         timestamp: new Date(),
       };
@@ -303,7 +333,7 @@ const ChatWindow: React.FC = () => {
         // We call this AFTER setting messages to ensure UI is responsive
         fetchSessionsFromApi();
       } else {
-        let title = "Nova conversa";
+        let title = t.chat.newChat;
         const existingSession = sessions.find(s => s.id === activeSessionId);
         if (existingSession) {
           title = existingSession.title;
@@ -317,7 +347,7 @@ const ChatWindow: React.FC = () => {
       console.error('Failed to send message:', error);
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
-        text: "Desculpe, algo deu errado. Verifique o console para obter mais detalhes.",
+        text: t.chat.sendError,
         sender: 'bot',
         timestamp: new Date(),
       };
@@ -328,182 +358,133 @@ const ChatWindow: React.FC = () => {
     }
   };
 
+  const entries = groupEntries(messages);
+
   return (
     <Box sx={{ display: 'flex', height: '100%', overflow: 'hidden' }}>
-      <ChatHistorySidebar 
+      <ChatHistorySidebar
         sessions={sessions}
         currentSessionId={currentSessionId}
         onSelectSession={handleSelectSession}
-        onNewChat={startNewChat}
+        onNewChat={handleNewChat}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />
 
-      <Container 
-        maxWidth={false} 
-        sx={{ 
-          display: 'flex', 
-          flexDirection: 'column', 
-          height: '100%', 
-          py: 2,
-          flexGrow: 1,
-          maxWidth: '900px !important', 
-          mx: 'auto' 
-        }}
-      >
-        <Box sx={{ position: 'absolute', left: 16, top: 80, zIndex: 10 }}>
-           {!isSidebarOpen && (
-             <IconButton onClick={() => setIsSidebarOpen(true)}>
-               <MenuIcon />
-             </IconButton>
-           )}
-        </Box>
+      <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        {!isSidebarOpen && (
+          <Box sx={{ px: { xs: 1, sm: 2 }, pt: 1, flexShrink: 0 }}>
+            <Button color="inherit" startIcon={<HistoryIcon />} onClick={() => setIsSidebarOpen(true)}>
+              {t.chat.openHistory}
+            </Button>
+          </Box>
+        )}
 
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-          {!user && messages.length > 0 && (
-             <Alert severity="info" sx={{ py: 0, px: 2, fontSize: '0.85rem', width: '100%' }}>
-               Entre para salvar seu histórico na nuvem.
-             </Alert>
-          )}
-        </Box>
+        <Box ref={messagesContainerRef} sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto' }}>
+          <Box sx={{ ...pageWidth, py: { xs: 2, md: 5 } }}>
+            {t.chat.portugueseOnlyNotice && (
+              <Alert severity="info" sx={{ mb: 3 }}>{t.chat.portugueseOnlyNotice}</Alert>
+            )}
 
-        <Box sx={{ 
-          flexGrow: 1, 
-          overflowY: 'auto', 
-          display: 'flex', 
-          flexDirection: 'column', 
-          gap: 2, 
-          mb: 2, 
-          px: 1,
-          '&::-webkit-scrollbar': { width: '8px' },
-          '&::-webkit-scrollbar-track': { background: 'transparent' },
-          '&::-webkit-scrollbar-thumb': { 
-            backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.1)', 
-            borderRadius: '4px' 
-          },
-        }}>
-          {messages.length === 0 && (
-            <Box sx={{ textAlign: 'center', mt: 10, color: 'text.secondary' }}>
-              <Typography variant="h4" gutterBottom sx={{ fontWeight: 'bold', color: 'primary.main' }}>
-                Bem-vindo ao Volo's Codex
-              </Typography>
-              <Typography variant="body1">
-                Pergunte qualquer coisa sobre as regras do seu RPG.
-              </Typography>
-            </Box>
-          )}
+            {entries.length === 0 && !isLoading && (
+              <Box sx={{ pt: { xs: 4, md: 8 } }}>
+                <Typography variant="h1" sx={{ fontSize: { xs: '3.25rem', md: '4.5rem' }, mb: 2 }}>
+                  {t.chat.welcome}
+                </Typography>
+                <Typography color="text.secondary">{t.chat.welcomeSubtitle}</Typography>
+              </Box>
+            )}
 
-          {messages.map((msg) => (
-            <Box 
-              key={msg.id} 
-              sx={{ 
-                display: 'flex', 
-                gap: 2, 
-                alignSelf: msg.sender === 'user' ? 'flex-end' : 'flex-start',
-                maxWidth: msg.sender === 'user' ? '85%' : '100%' 
-              }}
-            >
-              {msg.sender === 'bot' && (
-                <Avatar sx={{ bgcolor: 'secondary.main', color: 'secondary.contrastText', mt: 1 }}>
-                  <SmartToyIcon />
-                </Avatar>
-              )}
-              
-              <Paper 
-                elevation={msg.sender === 'user' ? 0 : 1}
-                sx={{ 
-                  p: 2, 
-                  bgcolor: msg.sender === 'user' 
-                    ? (theme.palette.mode === 'light' ? 'primary.light' : 'primary.dark') 
-                    : 'background.paper',
-                  color: msg.sender === 'user' 
-                    ? (theme.palette.mode === 'light' ? 'primary.contrastText' : 'primary.contrastText') 
-                    : 'text.primary',
-                  borderRadius: 2,
-                  borderBottomRightRadius: msg.sender === 'user' ? 0 : 2,
-                  borderBottomLeftRadius: msg.sender === 'bot' ? 0 : 2,
-                  width: '100%'
+            {/* Each question is a note in the margin; its answer takes the page. */}
+            {entries.map((entry, index) => (
+              <Box
+                key={entry.id}
+                component="article"
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '190px minmax(0, 1fr)' },
+                  columnGap: 4,
+                  rowGap: 2,
+                  mb: { xs: 5, md: 7 },
                 }}
               >
-                {msg.sender === 'user' ? (
-                  <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap' }}>
-                    {msg.text}
-                  </Typography>
-                ) : (
-                  <BotResponse text={msg.text} />
-                )}
-              </Paper>
-
-              {msg.sender === 'user' && (
-                <Avatar sx={{ bgcolor: 'primary.main', mt: 1 }} src={user?.picture}>
-                  {!user?.picture && <PersonIcon />}
-                </Avatar>
-              )}
-            </Box>
-          ))}
-
-          {showTyping && (
-            <Box sx={{ display: 'flex', gap: 2, alignSelf: 'flex-start' }}>
-              <Avatar sx={{ bgcolor: 'secondary.main', mt: 1 }}>
-                <SmartToyIcon />
-              </Avatar>
-              <Paper sx={{ p: 2, borderRadius: 2, borderBottomLeftRadius: 0 }}>
-                <Box sx={{ display: 'flex', gap: 0.5 }}>
-                  <Box sx={{ width: 8, height: 8, bgcolor: 'text.secondary', borderRadius: '50%', animation: 'bounce 1.4s infinite ease-in-out', animationDelay: '-0.32s' }} />
-                  <Box sx={{ width: 8, height: 8, bgcolor: 'text.secondary', borderRadius: '50%', animation: 'bounce 1.4s infinite ease-in-out', animationDelay: '-0.16s' }} />
-                  <Box sx={{ width: 8, height: 8, bgcolor: 'text.secondary', borderRadius: '50%', animation: 'bounce 1.4s infinite ease-in-out' }} />
+                <Box
+                  sx={{
+                    alignSelf: 'start',
+                    color: 'codex.note',
+                    textAlign: { md: 'right' },
+                    borderStyle: 'solid',
+                    borderColor: 'codex.note',
+                    borderWidth: entry.question ? { xs: '0 0 0 2px', md: '0 2px 0 0' } : 0,
+                    pl: { xs: 2, md: 0 },
+                    pr: { md: 2 },
+                  }}
+                >
+                  {entry.question && (
+                    <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontWeight: 500, lineHeight: 1.35 }}>
+                      {entry.question.text}
+                    </Typography>
+                  )}
                 </Box>
-              </Paper>
-            </Box>
-          )}
-          <div ref={messagesEndRef} />
+
+                <Box sx={{ minWidth: 0, maxWidth: '68ch' }}>
+                  {entry.answers.map((answer) => (
+                    <BotResponse key={answer.id} text={answer.text} />
+                  ))}
+                  {showTyping && index === entries.length - 1 && (
+                    <Typography
+                      role="status"
+                      color="text.secondary"
+                      sx={{
+                        fontStyle: 'italic',
+                        animation: 'codex-thinking 1.6s ease-in-out infinite alternate',
+                        '@keyframes codex-thinking': { from: { opacity: 1 }, to: { opacity: 0.55 } },
+                      }}
+                    >
+                      {t.chat.thinking}
+                    </Typography>
+                  )}
+                </Box>
+              </Box>
+            ))}
+          </Box>
         </Box>
 
-        <Paper 
-          component="form" 
-          onSubmit={handleSendMessage}
-          elevation={3} 
-          sx={{ 
-            p: '2px 4px', 
-            display: 'flex', 
-            alignItems: 'center', 
-            borderRadius: 4,
-            bgcolor: 'background.paper',
-            flexShrink: 0
-          }}
-        >
-          <TextField
-            sx={{ ml: 2, flex: 1 }}
-            placeholder="Faça uma pergunta..."
-            variant="standard"
-            InputProps={{ disableUnderline: true }}
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            disabled={isLoading}
-            autoComplete="off"
-          />
-          
-          <Box sx={{ display: 'flex', alignItems: 'center', mr: 1 }}>
-            <IconButton 
-              type="submit" 
-              color="primary" 
-              disabled={!inputValue.trim() || isLoading}
-              sx={{ p: '10px' }}
-            >
+        <Box sx={{ ...pageWidth, flexShrink: 0, pb: 2, pt: 1 }}>
+          <Box
+            component="form"
+            onSubmit={handleSendMessage}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              bgcolor: 'background.paper',
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 1,
+              p: 0.75,
+              '&:focus-within': { borderColor: 'codex.note', boxShadow: (theme) => `0 0 0 1px ${theme.palette.codex.note}` },
+            }}
+          >
+            <InputBase
+              sx={{ flex: 1, px: 1.5, fontSize: '1.125rem', '& input:focus-visible': { outline: 'none' } }}
+              placeholder={t.chat.placeholder}
+              inputProps={{ 'aria-label': t.chat.placeholder }}
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              disabled={isLoading}
+              autoComplete="off"
+            />
+            <IconButton type="submit" aria-label={t.chat.send} color="primary" disabled={!inputValue.trim() || isLoading}>
               <SendIcon />
             </IconButton>
           </Box>
-        </Paper>
-        
-        <style>
-          {`
-            @keyframes bounce {
-              0%, 80%, 100% { transform: scale(0); }
-              40% { transform: scale(1); }
-            }
-          `}
-        </style>
-      </Container>
+          {!user && messages.length > 0 && (
+            <Typography variant="caption" component="p" color="text.secondary" sx={{ mt: 1 }}>
+              {t.chat.signInToSave}
+            </Typography>
+          )}
+        </Box>
+      </Box>
     </Box>
   );
 };

@@ -22,7 +22,7 @@ namespace VolosCodex.Infrastructure.ExternalServices
         {
             _http = http;
             _logger = logger;
-            _model = configuration["Llm:Model"] ?? "qwen2.5:3b-instruct";
+            _model = configuration["Llm:Model"] ?? "gemma4:e4b";
             _numCtx = int.TryParse(configuration["Llm:NumCtx"], out var ctx) ? ctx : 4096;
             _numPredict = int.TryParse(configuration["Llm:NumPredict"], out var pred) ? pred : 450;
             _keepAlive = configuration["Llm:KeepAlive"] ?? "30m";
@@ -104,6 +104,7 @@ namespace VolosCodex.Infrastructure.ExternalServices
             new(_model,
                 new[] { new ChatMessage("system", systemPrompt), new ChatMessage("user", userMessage) },
                 stream,
+                Think: false, // reasoning tokens would eat num_predict and delay the answer
                 _keepAlive,
                 new ChatOptions(0.1, _numCtx, numPredict ?? _numPredict));
 
@@ -141,6 +142,7 @@ namespace VolosCodex.Infrastructure.ExternalServices
             [property: JsonPropertyName("model")] string Model,
             [property: JsonPropertyName("messages")] ChatMessage[] Messages,
             [property: JsonPropertyName("stream")] bool Stream,
+            [property: JsonPropertyName("think")] bool Think,
             [property: JsonPropertyName("keep_alive")] string KeepAlive,
             [property: JsonPropertyName("options")] ChatOptions Options);
 

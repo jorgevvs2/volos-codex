@@ -1,139 +1,134 @@
-import { createTheme, PaletteMode } from '@mui/material';
+import { alpha, createTheme, PaletteMode } from '@mui/material';
 
-export const getTheme = (mode: PaletteMode) => createTheme({
-  palette: {
-    mode,
-    ...(mode === 'light'
-      ? {
-          // Light Mode (Parchment/Scroll style)
-          primary: {
-            main: '#8B0000', // Dark Red / Crimson
-            light: '#B22222',
-            dark: '#500000',
-            contrastText: '#FFF8DC',
+// Colors of the "annotated guide": a cloth cover, its pages, and notes written in the margin.
+interface CodexPalette {
+  cover: string;
+  onCover: string;
+  onCoverMuted: string;
+  brass: string;
+  note: string; // the reader's own questions
+}
+
+declare module '@mui/material/styles' {
+  interface Palette {
+    codex: CodexPalette;
+  }
+  interface PaletteOptions {
+    codex?: CodexPalette;
+  }
+}
+
+export const displayFont = '"Grenze Gotisch", "Alegreya Sans", serif';
+const bodyFont = '"Alegreya Sans", "Segoe UI", sans-serif';
+
+const CARMINE = '#A82349';
+const CARMINE_DARK = '#861A39';
+const BRASS = '#E0A93B';
+
+export const getTheme = (mode: PaletteMode) => {
+  const light = mode === 'light';
+  const heading = { fontFamily: displayFont, fontWeight: 500, lineHeight: 1.05 };
+
+  return createTheme({
+    palette: {
+      mode,
+      // In dark mode the primary color is used for text, so filled buttons set their own background below.
+      primary: light
+        ? { main: CARMINE, dark: CARMINE_DARK, light: '#C44A6C', contrastText: '#FFFFFF' }
+        : { main: '#F497AC', dark: '#E57490', light: '#F9BBC9', contrastText: '#2B0A14' },
+      secondary: { main: BRASS, dark: '#B9831F', light: '#ECC674', contrastText: '#1B2426' },
+      error: { main: light ? '#A3301C' : '#F5A08D' },
+      background: light
+        ? { default: '#E6EAE3', paper: '#F7F9F5' }
+        : { default: '#122E2C', paper: '#1A3B39' },
+      text: light
+        ? { primary: '#1B2426', secondary: '#4C5A59' }
+        : { primary: '#E6EAE3', secondary: '#AFC4BD' },
+      divider: light ? '#B9C4BA' : '#3A5B56',
+      codex: {
+        cover: light ? '#173A38' : '#0C2221',
+        onCover: '#E6EAE3',
+        onCoverMuted: '#B5CBC4',
+        brass: BRASS,
+        note: light ? '#2F4F9E' : '#9DB8F5',
+      },
+    },
+    typography: {
+      fontFamily: bodyFont,
+      fontSize: 15,
+      h1: { ...heading, lineHeight: 0.9 },
+      h2: { ...heading, fontSize: '3rem' },
+      h3: { ...heading, fontSize: '2.75rem' },
+      h4: { ...heading, fontSize: '2.125rem' },
+      h5: { ...heading, fontSize: '1.75rem' },
+      h6: { fontWeight: 700, fontSize: '1.1875rem', lineHeight: 1.3 },
+      subtitle1: { fontWeight: 700, fontSize: '1.125rem' },
+      body1: { fontSize: '1.125rem', lineHeight: 1.55 },
+      body2: { fontSize: '1rem', lineHeight: 1.5 },
+      caption: { fontSize: '0.9375rem' },
+      button: { fontWeight: 700, fontSize: '1.0625rem', textTransform: 'none', letterSpacing: 0 },
+    },
+    shape: { borderRadius: 4 },
+    components: {
+      MuiCssBaseline: {
+        styleOverrides: (theme) => ({
+          body: { scrollbarColor: `${theme.palette.divider} transparent`, fontVariantNumeric: 'lining-nums' },
+          // Native selects draw their list with the browser's own colors unless told otherwise.
+          option: { backgroundColor: theme.palette.background.paper, color: theme.palette.text.primary },
+          ':focus-visible': { outline: `3px solid ${theme.palette.codex.note}`, outlineOffset: 2 },
+          '@media (prefers-reduced-motion: reduce)': {
+            '*, *::before, *::after': { animationDuration: '0.01ms !important', transitionDuration: '0.01ms !important' },
           },
-          secondary: {
-            main: '#C5A059', // Gold / Bronze
-            light: '#E6C27A',
-            dark: '#947636',
-            contrastText: '#1A1A1D',
-          },
-          background: {
-            default: '#F5E6D3', // Parchment
-            paper: '#FFF8DC',   // Cornsilk
-          },
-          text: {
-            primary: '#2F1B0C', // Dark Brown
-            secondary: '#5C4033', // Lighter Brown
-          },
-          divider: '#D2B48C', // Tan
-        }
-      : {
-          // Dark Mode (Dungeon/Mystic style)
-          primary: {
-            main: '#FF6347', // Tomato Red (brighter for dark mode)
-            light: '#FF8C75',
-            dark: '#B22222',
-            contrastText: '#1A1A1D',
-          },
-          secondary: {
-            main: '#FFD700', // Gold
-            light: '#FFE44D',
-            dark: '#B8860B',
-            contrastText: '#1A1A1D',
-          },
-          background: {
-            default: '#121212', // Very Dark Grey
-            paper: '#1E1E1E',   // Dark Grey
-          },
-          text: {
-            primary: '#E0E0E0', // Off-white
-            secondary: '#A0A0A0', // Grey
-          },
-          divider: '#333333',
         }),
-  },
-  typography: {
-    fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
-    h1: { fontFamily: '"Cinzel", serif', fontWeight: 700, letterSpacing: '0.05em' },
-    h2: { fontFamily: '"Cinzel", serif', fontWeight: 700, letterSpacing: '0.03em' },
-    h3: { fontFamily: '"Cinzel", serif', fontWeight: 600 },
-    h4: { fontFamily: '"Cinzel", serif', fontWeight: 600 },
-    h5: { fontFamily: '"Cinzel", serif', fontWeight: 600 },
-    h6: { fontFamily: '"Cinzel", serif', fontWeight: 600 },
-    subtitle1: {
-      fontFamily: '"Cinzel", serif',
-      fontWeight: 600,
-    },
-    button: {
-      fontFamily: '"Cinzel", serif',
-      fontWeight: 700,
-      textTransform: 'uppercase',
-      letterSpacing: '0.05em',
-    },
-    body1: {
-      fontFamily: '"Inter", sans-serif',
-      lineHeight: 1.6,
-      fontSize: '1rem',
-    },
-  },
-  shape: {
-    borderRadius: 8, // Slightly sharper corners for a classic feel
-  },
-  components: {
-    MuiButton: {
-      styleOverrides: {
-        root: {
-          borderRadius: 4, // Classic RPG button shape
-          padding: '8px 24px',
-        },
-        contained: {
-          boxShadow: '0 4px 6px rgba(0,0,0,0.3)',
-          '&:hover': {
-            boxShadow: '0 6px 8px rgba(0,0,0,0.4)',
+      },
+      MuiButton: {
+        defaultProps: { disableElevation: true },
+        styleOverrides: {
+          root: { padding: '7px 18px' },
+          containedPrimary: {
+            backgroundColor: CARMINE,
+            color: '#FFFFFF',
+            '&:hover': { backgroundColor: CARMINE_DARK },
           },
         },
       },
-    },
-    MuiPaper: {
-      styleOverrides: {
-        root: {
-          backgroundImage: 'none', // Remove default gradient in dark mode
+      MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
+      MuiDialog: {
+        styleOverrides: {
+          paper: ({ theme }) => ({ borderTop: `6px solid ${theme.palette.codex.brass}` }),
         },
-        rounded: {
-          borderRadius: 8,
+      },
+      MuiDialogTitle: {
+        styleOverrides: { root: { fontFamily: displayFont, fontWeight: 500, fontSize: '2rem', lineHeight: 1.1, paddingTop: 24 } },
+      },
+      MuiDialogActions: { styleOverrides: { root: { padding: '12px 24px 20px' } } },
+      MuiInputBase: {
+        styleOverrides: {
+          input: ({ theme }) => ({ '&::placeholder': { color: theme.palette.text.secondary, opacity: 1 } }),
         },
-        elevation1: {
-          boxShadow: '0 2px 4px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.05)', // Subtle border effect
+      },
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: ({ theme }) => ({ backgroundColor: theme.palette.background.default }),
+        },
+      },
+      MuiTableCell: {
+        styleOverrides: {
+          root: ({ theme }) => ({ fontSize: '1.0625rem', borderColor: theme.palette.divider }),
+          head: ({ theme }) => ({
+            fontWeight: 700,
+            color: theme.palette.text.secondary,
+            backgroundColor: theme.palette.background.default,
+          }),
+        },
+      },
+      MuiListItemButton: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: alpha(theme.palette.codex.note, 0.16) },
+          }),
         },
       },
     },
-    MuiAppBar: {
-      styleOverrides: {
-        root: {
-          borderBottom: '2px solid', // Thicker border for header
-        },
-      },
-    },
-    MuiCssBaseline: {
-      styleOverrides: (themeParam) => ({
-        body: {
-          scrollbarColor: themeParam.palette.mode === 'dark' ? '#555 #1e1f20' : '#D2B48C #F5E6D3',
-          '&::-webkit-scrollbar, & *::-webkit-scrollbar': {
-            backgroundColor: 'transparent',
-            width: '10px',
-          },
-          '&::-webkit-scrollbar-thumb, & *::-webkit-scrollbar-thumb': {
-            borderRadius: 8,
-            backgroundColor: themeParam.palette.mode === 'dark' ? '#555' : '#D2B48C',
-            minHeight: 24,
-            border: `2px solid ${themeParam.palette.background.default}`,
-          },
-        },
-        code: {
-          fontFamily: '"JetBrains Mono", monospace',
-        },
-      }),
-    },
-  },
-});
+  });
+};

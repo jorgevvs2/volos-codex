@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ThemeProvider, CssBaseline, Box, PaletteMode } from '@mui/material';
-import { GoogleOAuthProvider } from '@react-oauth/google';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { getTheme } from './theme';
 import ChatWindow from './Components/Chat/ChatWindow';
@@ -10,9 +9,7 @@ import CampaignTrackPage from './Components/Logs/CampaignTrackPage';
 import CampaignDetailsPage from './Components/Logs/CampaignDetailsPage';
 import SessionDetailsPage from './Components/Logs/SessionDetailsPage';
 import { AuthProvider } from './Contexts/AuthContext';
-
-// REPLACE WITH YOUR ACTUAL CLIENT ID
-const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || "YOUR_GOOGLE_CLIENT_ID_HERE";
+import { LanguageProvider } from './i18n/LanguageContext';
 
 function AppContent() {
   const [mode, setMode] = useState<PaletteMode>(() => {
@@ -45,7 +42,7 @@ function AppContent() {
       <Box sx={{ 
         display: 'flex', 
         flexDirection: 'column', 
-        height: '100vh', 
+        height: '100dvh',
         bgcolor: 'background.default',
         overflow: 'hidden',
         transition: 'background-color 0.3s ease'
@@ -56,7 +53,7 @@ function AppContent() {
           mode={mode} 
         />
 
-        <Box sx={{ flexGrow: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        <Box component="main" sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto' }}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/chat" element={<ChatWindow />} />
@@ -72,13 +69,13 @@ function AppContent() {
 
 function App() {
   return (
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+    <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
           <AppContent />
         </BrowserRouter>
       </AuthProvider>
-    </GoogleOAuthProvider>
+    </LanguageProvider>
   );
 }
 

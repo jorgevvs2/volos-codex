@@ -1,69 +1,56 @@
 import React from 'react';
-import ReactMarkdown from 'react-markdown';
-import { Box, Typography } from '@mui/material';
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
-import ArrowRightIcon from '@mui/icons-material/ArrowRight';
+import ReactMarkdown, { Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { Box } from '@mui/material';
+import { displayFont } from '../../theme';
+import { separateSections } from './separateSections';
 
 interface BotResponseProps {
   text: string;
 }
 
-const BotResponse: React.FC<BotResponseProps> = ({ text }) => {
-  return (
-    <Box sx={{ '& > *:first-of-type': { mt: 0 } }}>
-      <ReactMarkdown
-        components={{
-          // Customizing Paragraphs
-          p: ({ children }) => {
-            // Check if the paragraph is just a strong tag (often used as a header in your prompt)
-            const childArray = React.Children.toArray(children);
-            
-            if (childArray.length === 1 && React.isValidElement(childArray[0]) && childArray[0].type === 'strong') {
-               // Cast to ReactElement with specific props type to access children safely
-               const strongElement = childArray[0] as React.ReactElement<{ children: React.ReactNode }>;
-               return (
-                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2, mb: 1, color: 'primary.main' }}>
-                   <AutoAwesomeIcon fontSize="small" />
-                   <Typography variant="subtitle1" component="span" fontWeight="bold">
-                     {strongElement.props.children}
-                   </Typography>
-                 </Box>
-               );
-            }
-            return <Typography variant="body1" sx={{ mb: 1, lineHeight: 1.6 }}>{children}</Typography>;
-          },
-          
-          // Customizing Strong/Bold text inside paragraphs
-          strong: ({ children }) => (
-            <Box component="span" sx={{ fontWeight: 700, color: 'primary.dark' }}>
-              {children}
-            </Box>
-          ),
-
-          // Customizing Lists
-          ul: ({ children }) => (
-            <Box component="ul" sx={{ pl: 0, listStyle: 'none', mb: 2 }}>
-              {children}
-            </Box>
-          ),
-
-          // Customizing List Items
-          li: ({ children }) => {
-             return (
-              <Box component="li" sx={{ display: 'flex', alignItems: 'flex-start', mb: 1 }}>
-                <ArrowRightIcon sx={{ color: 'secondary.main', mr: 1, mt: 0.3 }} />
-                <Box sx={{ flex: 1 }}>
-                  <Typography variant="body2" component="div">{children}</Typography>
-                </Box>
-              </Box>
-            );
-          },
-        }}
-      >
-        {text}
-      </ReactMarkdown>
+const components: Components = {
+  // Wide tables scroll on their own instead of widening the page.
+  table: ({ children }) => (
+    <Box sx={{ overflowX: 'auto', my: 2 }}>
+      <table>{children}</table>
     </Box>
-  );
+  ),
 };
+
+const BotResponse: React.FC<BotResponseProps> = ({ text }) => (
+  <Box
+    sx={{
+      fontSize: '1.1875rem',
+      lineHeight: 1.6,
+      overflowWrap: 'break-word',
+      '& > *:first-of-type': { mt: 0 },
+      '& > *:last-child': { mb: 0 },
+      '& p': { my: 1.5 },
+      '& h1, & h2, & h3, & h4': { fontFamily: displayFont, fontWeight: 500, lineHeight: 1.1, mt: 3.5, mb: 1 },
+      '& h1, & h2': { fontSize: '2.125rem' },
+      '& h3': { fontSize: '1.75rem' },
+      '& h4': { fontSize: '1.5rem' },
+      '& strong': { fontWeight: 700, color: 'primary.main' },
+      '& h1 strong, & h2 strong, & h3 strong, & h4 strong': { font: 'inherit', color: 'inherit' },
+      '& ul, & ol': { pl: 3, my: 1.5 },
+      '& li': { mb: 0.75, pl: 0.5 },
+      '& li::marker': { color: 'primary.main', fontWeight: 700 },
+      '& li p': { my: 0.5 },
+      '& a': { color: 'codex.note' },
+      '& blockquote': { m: 0, my: 2, p: 2, bgcolor: 'background.paper' },
+      '& hr': { border: 0, borderTop: '1px solid', borderColor: 'divider', my: 3 },
+      '& code': { fontSize: '0.9em', bgcolor: 'background.paper', px: 0.5, borderRadius: 0.5 },
+      '& pre': { overflowX: 'auto', bgcolor: 'background.paper', p: 2 },
+      '& table': { borderCollapse: 'collapse', width: '100%', fontSize: '1.0625rem' },
+      '& th': { textAlign: 'left', bgcolor: 'codex.cover', color: 'codex.onCover', px: 1.5, py: 1 },
+      '& td': { borderBottom: '1px solid', borderColor: 'divider', px: 1.5, py: 1, verticalAlign: 'top' },
+    }}
+  >
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      {separateSections(text)}
+    </ReactMarkdown>
+  </Box>
+);
 
 export default BotResponse;

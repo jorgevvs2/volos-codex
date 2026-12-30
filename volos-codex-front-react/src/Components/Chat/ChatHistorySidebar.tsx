@@ -1,21 +1,8 @@
 import React from 'react';
-import { 
-  Box, 
-  List, 
-  ListItem, 
-  ListItemButton, 
-  ListItemText, 
-  Typography, 
-  Button, 
-  Divider,
-  Drawer,
-  useTheme,
-  useMediaQuery,
-  IconButton
-} from '@mui/material';
+import { Box, Button, Drawer, IconButton, List, ListItem, ListItemButton, ListItemText, Typography, useMediaQuery, useTheme } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import CloseIcon from '@mui/icons-material/Close';
+import { useI18n } from '../../i18n/LanguageContext';
 
 interface ChatSession {
   id: string;
@@ -40,122 +27,61 @@ const ChatHistorySidebar: React.FC<ChatHistorySidebarProps> = ({
   onNewChat,
   isOpen,
   onClose,
-  drawerWidth = 260
+  drawerWidth = 270
 }) => {
   const theme = useTheme();
+  const { t } = useI18n();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   const drawerContent = (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <Box sx={{ p: 2 }}>
-        <Button
-          fullWidth
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={onNewChat}
-          sx={{ 
-            borderRadius: 2, 
-            py: 1.5,
-            bgcolor: theme.palette.mode === 'light' ? 'primary.light' : 'primary.main',
-            color: theme.palette.mode === 'light' ? 'primary.dark' : 'primary.contrastText',
-            boxShadow: 'none',
-            '&:hover': {
-               bgcolor: theme.palette.mode === 'light' ? 'primary.main' : 'primary.light',
-               color: theme.palette.mode === 'light' ? 'white' : 'primary.contrastText',
-            }
-          }}
-        >
-          Nova conversa
+      <Box sx={{ p: 2, display: 'flex', gap: 1 }}>
+        <Button fullWidth variant="contained" startIcon={<AddIcon />} onClick={onNewChat}>
+          {t.chat.newChat}
         </Button>
+        <IconButton onClick={onClose} aria-label={t.chat.closeHistory}>
+          <CloseIcon />
+        </IconButton>
       </Box>
 
-      <Typography variant="subtitle2" sx={{ px: 3, py: 1, color: 'text.secondary', fontWeight: 600 }}>
-        Recentes
+      <Typography component="h2" variant="body2" color="text.secondary" sx={{ px: 2, pt: 1, fontWeight: 700 }}>
+        {t.chat.recent}
       </Typography>
 
-      <List sx={{ flexGrow: 1, overflowY: 'auto', px: 1 }}>
+      <List sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', px: 1 }}>
         {sessions.map((session) => (
-          <ListItem key={session.id} disablePadding sx={{ mb: 0.5 }}>
+          <ListItem key={session.id} disablePadding>
             <ListItemButton
               selected={session.id === currentSessionId}
               onClick={() => onSelectSession(session.id)}
-              sx={{
-                borderRadius: 2,
-                '&.Mui-selected': {
-                  bgcolor: theme.palette.mode === 'light' ? 'action.selected' : 'rgba(255, 255, 255, 0.08)',
-                  '&:hover': {
-                    bgcolor: theme.palette.mode === 'light' ? 'action.hover' : 'rgba(255, 255, 255, 0.12)',
-                  }
-                }
-              }}
+              sx={{ borderRadius: 1, px: 1 }}
             >
-              <ChatBubbleOutlineIcon fontSize="small" sx={{ mr: 2, color: 'text.secondary' }} />
-              <ListItemText 
-                primary={session.title} 
-                primaryTypographyProps={{ 
-                  noWrap: true, 
-                  fontSize: '0.9rem',
-                  color: session.id === currentSessionId ? 'text.primary' : 'text.secondary'
-                }} 
-              />
+              <ListItemText primary={session.title} primaryTypographyProps={{ noWrap: true, fontSize: '1.0625rem' }} />
             </ListItemButton>
           </ListItem>
         ))}
         {sessions.length === 0 && (
-          <Box sx={{ p: 2, textAlign: 'center', color: 'text.secondary' }}>
-            <Typography variant="body2">Ainda não há histórico.</Typography>
-          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>{t.chat.noHistory}</Typography>
         )}
       </List>
-      
-      {isMobile && (
-        <Box sx={{ p: 1, display: 'flex', justifyContent: 'center' }}>
-           <IconButton onClick={onClose}>
-             <CloseIcon />
-           </IconButton>
-        </Box>
-      )}
     </Box>
   );
 
+  if (isMobile) {
+    return (
+      <Drawer open={isOpen} onClose={onClose} PaperProps={{ sx: { width: drawerWidth, maxWidth: '85vw' } }}>
+        {drawerContent}
+      </Drawer>
+    );
+  }
+
   return (
     <Box
-      component="nav"
-      sx={{ width: { md: isOpen ? drawerWidth : 0 }, flexShrink: { md: 0 }, transition: 'width 0.3s' }}
+      component="aside"
+      sx={{ width: isOpen ? drawerWidth : 0, flexShrink: 0, overflow: 'hidden', transition: 'width 0.25s', bgcolor: 'background.paper' }}
     >
-      {/* Mobile Drawer (Temporary) */}
-      <Drawer
-        variant="temporary"
-        open={isOpen && isMobile}
-        onClose={onClose}
-        ModalProps={{ keepMounted: true }}
-        sx={{
-          display: { xs: 'block', md: 'none' },
-          '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
-        }}
-      >
-        {drawerContent}
-      </Drawer>
-
-      {/* Desktop Drawer (Persistent) */}
-      <Drawer
-        variant="persistent"
-        open={isOpen}
-        sx={{
-          display: { xs: 'none', md: 'block' },
-          '& .MuiDrawer-paper': { 
-            boxSizing: 'border-box', 
-            width: drawerWidth,
-            position: 'relative', // Make it sit next to content, not over
-            height: '100%',
-            borderRight: '1px solid',
-            borderColor: 'divider',
-            bgcolor: 'background.default'
-          },
-        }}
-      >
-        {drawerContent}
-      </Drawer>
+      {/* Not rendered while closed, so its buttons can't take keyboard focus. */}
+      {isOpen && <Box sx={{ width: drawerWidth, height: '100%' }}>{drawerContent}</Box>}
     </Box>
   );
 };
