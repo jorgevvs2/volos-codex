@@ -1,101 +1,172 @@
-# 🧙‍♂️ Volos Codex
+# Volo's Codex
 
-**Volos Codex** is an intelligent AI-powered assistant designed for Tabletop RPG players and Game Masters. It leverages **Retrieval-Augmented Generation (RAG)** to provide accurate, context-aware answers based on your own RPG rulebooks. 📚✨
+A self-hosted companion for tabletop RPG groups. It answers rules questions from your own rulebook PDFs, citing the page, and keeps a log of your campaigns. The language model and the search run on your machine.
 
-Whether you are playing **D&D 5e**, **D&D 2024**, **Daggerheart**, or **Iron Kingdoms**, Volos Codex helps you find rules, generate ideas, and clarify mechanics instantly by searching through your PDF library. 🎲
+![Home screen, with a field to ask a rules question](docs/images/home.png)
 
----
+## Features
 
-## 🚀 Features
+**Rules chat**
+- Short answers taken from the rulebook, with the book and page they came from
+- Answers appear as they are written
+- Works without an account; signing in with Google saves the history
 
-### 🧠 Context-Aware AI
-Volos Codex doesn't just guess; it reads. It uses **local embeddings** to semantically search through your PDF rulebooks, retrieving the exact pages needed to answer your questions accurately.
+**Campaigns** (requires sign-in)
+- Campaigns for D&D 5e, D&D 2024, Daggerheart and Iron Kingdoms (Reinos de Ferro)
+- Session summaries written by the game master
+- Logs of damage, healing, kills, downs and critical rolls, with the leaders across the campaign
 
-### 📚 Multi-System Support
-The system automatically detects and categorizes your rulebooks based on filenames, supporting multiple RPG systems simultaneously:
-- 🐉 **Dungeons & Dragons 5th Edition** (e.g., `dnd5e_phb.pdf`)
-- 🆕 **Dungeons & Dragons 2024** (e.g., `dnd2024_phb.pdf`)
-- 🗡️ **Daggerheart** (e.g., `daggerheart_core.pdf`)
-- ⚙️ **Iron Kingdoms (Reinos de Ferro)** (e.g., `reinos_core.pdf`)
+The interface is available in Portuguese and English, with light and dark themes.
 
-### 💬 Interactive Chat Interface
-- **Natural Language Queries:** Ask questions like "How does grappling work?" or "Generate a level 5 goblin encounter."
-- **Session History:** Keeps track of your conversations so you can refer back to previous answers.
-- **User Authentication:** Secure login (Google Auth) to save your personal chat history.
+### Current limits
 
-### 📂 Automatic Indexing
-Simply drop your PDF files into the `Books` directory. On startup or request, the system reads, parses, and indexes the content for semantic search.
+- The chat only searches **D&D 2024** books. PDFs for the other systems are indexed, but the chat has no system selector yet.
+- Answers are always in Portuguese, and questions work best in Portuguese.
+- Each question is answered on its own, without the earlier messages.
 
----
+## How it works
 
-## 🛠️ Tech Stack
+```mermaid
+flowchart LR
+    B[Browser] --> F[Front end<br/>React + Nginx]
+    F -->|/api| A[API<br/>ASP.NET Core]
+    A --> P[(PostgreSQL)]
+    A --> R[RAG service<br/>FastAPI]
+    A --> O[Ollama<br/>local LLM]
+    R --> C[(Chroma index)]
+    K[Rulebook PDFs] --> R
+```
 
-- **Backend:** .NET 8 / ASP.NET Core 🖥️
-- **Frontend:** React ⚛️
-- **AI & Search:** SmartComponents.LocalEmbeddings (Local RAG implementation) 🤖
-- **Containerization:** Docker & Docker Compose 🐳
+1. The model expands the question into rule keywords.
+2. The RAG service searches with both the original and the expanded question, combining vector and keyword search, then reranks the results.
+3. The model writes the answer from the best passages. If nothing relevant is found, the model is not called and the chat says so.
 
----
+## Getting started
 
-## ⚙️ Getting Started
+### Requirements
 
-### Prerequisites
-- [.NET 8 SDK](https://dotnet.microsoft.com/download)
-- [Node.js](https://nodejs.org/)
-- [Docker](https://www.docker.com/) (Optional, for containerized deployment)
+- [Docker](https://www.docker.com/) with Compose
+- An NVIDIA GPU available to Docker. On a machine without one, remove the `deploy` block of the `ollama` service in `docker-compose.yml`; answers will be slower.
+- About 25 GB of free disk space for the images and models
+- A [Google OAuth client ID](https://console.cloud.google.com/apis/credentials) for sign-in. The rules chat works without it.
 
-### 📥 Installation
+### 1. Clone the repository
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/yourusername/volos-codex.git
-    cd volos-codex
-    ```
+```bash
+git clone https://github.com/jorgevvs2/volos-codex.git
+cd volos-codex
+```
 
-2.  **Prepare your Books:**
-    - Create a folder named `Books` in the root or `VolosCodex.Domain` directory.
-    - Add your PDF files. Ensure filenames contain system keywords (e.g., `dnd5e`, `daggerheart`) for auto-detection.
+### 2. Create a `.env` file in the root folder
 
-3.  **Run with Docker (Recommended):**
-    ```bash
-    docker-compose up --build
-    ```
+```dotenv
+GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 
-4.  **Manual Run:**
-    - **Backend:**
-      ```bash
-      cd VolosCodex.API
-      dotnet run
-      ```
-    - **Frontend:**
-      ```bash
-      cd volos-codex-front-react
-      npm install
-      npm start
-      ```
+# Optional
+LLM_MODEL=gemma4:e4b
+CLOUDFLARE_TUNNEL_TOKEN=
+```
 
----
+| Variable | Purpose |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | Google sign-in. Add `http://localhost:3000` to the client's authorized JavaScript origins. The front end reads it at build time, so rebuild after changing it. |
+| `LLM_MODEL` | Any [Ollama model](https://ollama.com/library). Defaults to `gemma4:e4b`. |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Only for publishing the site through a Cloudflare Tunnel. |
 
-## 📖 Usage
+### 3. Add your rulebooks
 
-1.  Open your browser and navigate to the frontend (usually `http://localhost:3000`).
-2.  Log in (if authentication is configured) or start a guest session.
-3.  Select the **RPG System** you are inquiring about.
-4.  Type your question in the chat box.
-5.  **Volos Codex** will search your books and generate an answer based on the text found.
+Put the PDFs directly in `VolosCodex.Domain/Books/`. Git ignores this folder, and no books are included. The file name tells the system which game the book belongs to:
 
----
+| System | File name | Example |
+| --- | --- | --- |
+| D&D 2024 | contains `dnd2024` or starts with `dnd24` | `dnd2024_phb.pdf` |
+| D&D 5e | contains `dnd5` | `dnd5e_phb.pdf` |
+| Daggerheart | contains `daggerheart` or starts with `dh` | `daggerheart_core.pdf` |
+| Iron Kingdoms | contains `reinos` or `ironkingdoms`, or starts with `ik` | `reinos_core.pdf` |
 
-## 🤝 Contributing
+### 4. Start it
 
-Contributions are welcome! Whether it's adding support for new RPG systems, improving the UI, or optimizing the search algorithms, feel free to open issues or submit pull requests. 🛠️
+```bash
+docker compose up -d --build voloscodex-front
+```
 
----
+This starts everything except the Cloudflare tunnel. The first start takes a while, because it downloads the models and indexes the books. Then open <http://localhost:3000>.
 
-## 📜 License
+To check whether the books are ready, open <http://localhost:8000/health> and look for `"ready": true`.
 
-This project is licensed under the MIT License. 📄
+The first run also creates a sample campaign.
 
----
+### Adding or changing books later
 
-*May your rolls be high and your adventures epic!* ⚔️🛡️
+New and changed PDFs are indexed when the RAG service restarts:
+
+```bash
+docker compose restart rag-service
+```
+
+## Services
+
+| Service | Address | Role |
+| --- | --- | --- |
+| `voloscodex-front` | `localhost:3000` | Site, and proxy from `/api` to the API |
+| `voloscodex-api` | `localhost:8080` | Questions, history, campaigns and sessions |
+| `rag-service` | `localhost:8000` | PDF indexing and search |
+| `ollama` | internal only | Language model |
+| `postgres` | `localhost:5432` | Users, chats and campaigns |
+| `redis` | `localhost:6379` | Configured, but not used yet |
+| `cloudflared` | none | Optional public tunnel |
+
+The Compose file is set up for local use, with a fixed database password and published database ports. Review both before exposing the server.
+
+## Development
+
+```text
+VolosCodex.API/             Controllers and startup
+VolosCodex.Application/     Use cases, prompts and book search
+VolosCodex.Domain/          Entities, interfaces and the Books folder
+VolosCodex.Infrastructure/  Database, Ollama and RAG clients
+rag-service/                PDF indexing and search (Python)
+volos-codex-front-react/    Site (React, TypeScript, MUI)
+docs/                       Design notes and plans
+```
+
+Rebuild a single service after changing it:
+
+```bash
+docker compose up -d --build voloscodex-api
+```
+
+Database migrations run when the API starts.
+
+### Checks
+
+Front end, with Node.js 20:
+
+```bash
+cd volos-codex-front-react
+npm install
+npm test -- --watchAll=false
+npx tsc --noEmit
+```
+
+`npm start` opens the interface alone: the development server has no proxy to the API, so use the Docker version to test with data.
+
+API, with the .NET 10 SDK:
+
+```bash
+dotnet build VolosCodex.API
+```
+
+Search quality, with the RAG service running. It checks whether the right page is among the top results for the questions in `rag-service/eval/questions.json`, whose page numbers refer to the maintainer's Portuguese D&D 2024 PDF:
+
+```bash
+docker compose run --rm --no-deps -v ./rag-service/eval:/eval rag-service python /eval/run_eval.py --url http://rag-service:8000
+```
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+## License
+
+MIT.
