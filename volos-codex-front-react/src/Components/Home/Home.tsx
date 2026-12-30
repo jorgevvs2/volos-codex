@@ -1,109 +1,84 @@
-import React from 'react';
-import { Box, Typography, Button, Container, Paper, useTheme, Grid } from '@mui/material';
-import AutoStoriesIcon from '@mui/icons-material/AutoStories';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Box, Button, InputBase, Typography } from '@mui/material';
+import { Link, useNavigate } from 'react-router-dom';
+import { useI18n } from '../../i18n/LanguageContext';
+
+const pageWidth = { width: '100%', maxWidth: 1200, mx: 'auto', px: { xs: 2, sm: 4, lg: 6 } };
 
 const Home: React.FC = () => {
   const navigate = useNavigate();
-  const theme = useTheme();
+  const { t } = useI18n();
+  const [question, setQuestion] = useState('');
+
+  const handleAsk = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = question.trim();
+    navigate('/chat', text ? { state: { question: text } } : undefined);
+  };
 
   return (
-    <Box sx={{ 
-      display: 'flex', 
-      flexDirection: 'column', 
-      minHeight: '100%',
-      justifyContent: 'center',
-      alignItems: 'center',
-      textAlign: 'center',
-      p: 3,
-      background: theme.palette.mode === 'light' 
-        ? 'radial-gradient(circle, #F5E6D3 0%, #E6C27A 100%)' 
-        : 'radial-gradient(circle, #1A1A1D 0%, #000000 100%)',
-    }}>
-      {/* Main Content */}
-      <Container maxWidth="md" sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
-        <Box sx={{ mb: 8, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <AutoStoriesIcon sx={{ fontSize: 100, color: 'primary.main', mb: 3, filter: 'drop-shadow(0 4px 4px rgba(0,0,0,0.2))' }} />
-          <Typography variant="h1" component="h1" sx={{ 
-            fontSize: { xs: '3rem', md: '6rem' }, 
-            color: 'text.primary',
-            mb: 2,
-            textShadow: '2px 2px 4px rgba(0,0,0,0.3)',
-          }}>
-            Volo's Codex
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+      <Box sx={{ bgcolor: 'codex.cover', color: 'codex.onCover', flexGrow: 1, display: 'flex', alignItems: 'center' }}>
+        <Box sx={{ ...pageWidth, py: { xs: 6, md: 8 } }}>
+          <Typography
+            variant="h1"
+            sx={{ color: 'codex.brass', fontSize: 'clamp(4.25rem, 12.5vw, 10.5rem)', lineHeight: 0.82, textWrap: 'balance' }}
+          >
+            {t.home.headline}
           </Typography>
-          <Typography variant="h5" color="text.secondary" sx={{ mb: 6, maxWidth: '700px', fontStyle: 'italic' }}>
-            "Seu companheiro inteligente nos reinos da imaginação. Pesquise tomos antigos, registre suas aventuras e domine as regras."
+          <Typography sx={{ fontSize: { xs: '1.1875rem', md: '1.375rem' }, mt: { xs: 3, md: 4 }, mb: 3 }}>
+            {t.home.lead}
           </Typography>
-          
-          <Box sx={{ display: 'flex', gap: 3, flexDirection: { xs: 'column', sm: 'row' } }}>
-            <Button 
-              variant="contained" 
-              size="large" 
-              onClick={() => navigate('/chat')}
-              sx={{ 
-                fontSize: '1.2rem', 
-                px: 6, 
-                py: 1.5,
-                borderRadius: 2,
-                border: `1px solid ${theme.palette.primary.dark}`,
-              }}
-            >
-              Consultar o Oráculo
-            </Button>
 
-            <Button 
-              variant="outlined" 
-              size="large" 
-              onClick={() => navigate('/logs')}
-              sx={{ 
-                fontSize: '1.2rem', 
-                px: 6, 
-                py: 1.5,
-                borderRadius: 2,
-                borderWidth: 2,
-                borderColor: 'text.primary',
-                color: 'text.primary',
-                '&:hover': {
-                  borderWidth: 2,
-                  borderColor: 'primary.main',
-                  color: 'primary.main',
-                }
-              }}
-            >
-              Abrir Crônicas
-            </Button>
+          <Box
+            component="form"
+            onSubmit={handleAsk}
+            sx={{
+              display: 'flex',
+              flexDirection: { xs: 'column', sm: 'row' },
+              gap: 1,
+              maxWidth: 720,
+              p: 1,
+              borderRadius: 1,
+              bgcolor: 'background.paper',
+              '&:focus-within': { boxShadow: (theme) => `0 0 0 3px ${theme.palette.codex.brass}` },
+            }}
+          >
+            <InputBase
+              sx={{ flex: 1, px: 1.5, minHeight: 44, fontSize: '1.1875rem', color: 'text.primary', '& input:focus-visible': { outline: 'none' } }}
+              placeholder={t.chat.placeholder}
+              inputProps={{ 'aria-label': t.chat.placeholder }}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              autoComplete="off"
+            />
+            <Button type="submit" variant="contained" size="large">{t.home.ask}</Button>
           </Box>
         </Box>
+      </Box>
 
-        <Grid container spacing={3} justifyContent="center" sx={{ mt: 4 }}>
-          {['D&D 5e', 'D&D 2024', 'Daggerheart', 'Reinos de Ferro'].map((system) => (
-            <Grid item key={system}>
-              <Paper elevation={3} sx={{ 
-                px: 4, 
-                py: 2, 
-                bgcolor: 'background.paper', 
-                border: `1px solid ${theme.palette.divider}`,
-                borderRadius: 2,
-                minWidth: '160px',
-                transition: 'transform 0.2s',
-                '&:hover': {
-                  transform: 'translateY(-4px)',
-                  borderColor: 'primary.main',
-                }
-              }}>
-                <Typography variant="h6" color="primary.main">{system}</Typography>
-              </Paper>
-            </Grid>
-          ))}
-        </Grid>
-      </Container>
+      <Box
+        sx={{
+          ...pageWidth,
+          py: { xs: 4, md: 5 },
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.3fr) auto' },
+          gap: { xs: 2, md: 5 },
+          alignItems: 'center',
+        }}
+      >
+        <Typography variant="h3" component="h2">{t.home.campaignsTitle}</Typography>
+        <Box>
+          <Typography>{t.home.campaignsText}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{t.home.campaignsSystems}</Typography>
+        </Box>
+        <Button component={Link} to="/logs" variant="outlined" size="large" sx={{ justifySelf: 'start' }}>
+          {t.home.openCampaigns}
+        </Button>
+      </Box>
 
-      {/* Footer */}
-      <Box component="footer" sx={{ mt: 'auto', py: 3, opacity: 0.7 }}>
-        <Typography variant="body2" color="text.secondary">
-          Forjado por jorgevvs
-        </Typography>
+      <Box component="footer" sx={{ ...pageWidth, pb: 2 }}>
+        <Typography variant="body2" color="text.secondary">{t.home.forgedBy}</Typography>
       </Box>
     </Box>
   );

@@ -1,20 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Box, Typography, Container, CircularProgress, Paper, Grid, Button, Dialog, DialogTitle, DialogContent, 
-  DialogActions, TextField, IconButton, Tooltip, Fab, Alert, MenuItem
+import {
+  Alert, Box, Button, CircularProgress, Container, Dialog, DialogActions, DialogContent, DialogTitle,
+  IconButton, Link as MuiLink, TextField, Typography
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../Contexts/AuthContext';
 import { ApiService, SessionSummary, LogEntry, MvpData, CampaignPlayer, Campaign } from '../../Services/api';
+import { useI18n } from '../../i18n/LanguageContext';
+import EmptyState from '../Common/EmptyState';
 
 const CampaignDetailsPage: React.FC = () => {
-  const navigate = useNavigate();
   const { campaignId } = useParams<{ campaignId: string }>();
   const { user, token } = useAuth();
+  const { t } = useI18n();
   
   // --- State ---
   const [campaign, setCampaign] = useState<Campaign | null>(null);
@@ -23,7 +25,7 @@ const CampaignDetailsPage: React.FC = () => {
   const [mvps, setMvps] = useState<MvpData[]>([]);
   const [players, setPlayers] = useState<CampaignPlayer[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<boolean>(false);
 
   // Dialog States
   const [openSessionDialog, setOpenSessionDialog] = useState(false);
@@ -60,7 +62,7 @@ const CampaignDetailsPage: React.FC = () => {
       setPlayers(playersData);
     } catch (err) {
       console.error(err);
-      setError("Não foi possível carregar os dados da campanha.");
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -89,7 +91,7 @@ const CampaignDetailsPage: React.FC = () => {
       setOpenSessionDialog(false);
     } catch (err) {
       console.error(err);
-      alert("Não foi possível salvar a sessão.");
+      alert(t.details.saveSessionError);
     }
   };
 
@@ -109,27 +111,25 @@ const CampaignDetailsPage: React.FC = () => {
       setOpenLogDialog(false);
     } catch (err) {
       console.error(err);
-      alert("Não foi possível adicionar o registro.");
+      alert(t.logs.addError);
     }
   };
 
-  const handleEditSessionClick = (e: React.MouseEvent, session: SessionSummary) => {
-    e.stopPropagation(); 
+  const handleEditSessionClick = (session: SessionSummary) => {
     setSessionForm(session);
     setIsEditingSession(true);
     setOpenSessionDialog(true);
   };
 
-  const handleDeleteSessionClick = async (e: React.MouseEvent, sessionNumber: number) => {
-    e.stopPropagation();
-    if (window.confirm(`Deseja realmente excluir a sessão ${sessionNumber}? Todos os registros desta sessão serão excluídos.`)) {
+  const handleDeleteSessionClick = async (sessionNumber: number) => {
+    if (window.confirm(t.details.deleteSessionConfirm(sessionNumber))) {
       if (!campaignId) return;
       try {
         await ApiService.deleteSession(campaignId, sessionNumber, token || undefined);
         fetchCampaignData(campaignId);
       } catch (err) {
         console.error(err);
-        alert("Não foi possível excluir a sessão.");
+        alert(t.details.deleteSessionError);
       }
     }
   };
@@ -141,147 +141,137 @@ const CampaignDetailsPage: React.FC = () => {
     setOpenSessionDialog(true);
   };
 
-  const handleSessionClick = (sessionNumber: number) => {
-    navigate(`/logs/${campaignId}/sessions/${sessionNumber}`);
-  };
-
-  // --- Render Helpers ---
-  const actionToTitleMap: Record<string, string> = {
-    "causado": "⚔️ Dano causado",
-    "recebido": "🛡️ Dano recebido",
-    "cura": "❤️ Cura",
-    "eliminacao": "🎯 Eliminações",
-    "jogador_caido": "💀 Jogadores caídos",
-    "critico_sucesso": "✨ Acertos críticos",
-    "critico_falha": "💥 Falhas críticas",
-  };
-
   if (!user) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert severity="warning">Entre para visualizar os detalhes da campanha.</Alert>
+      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 } }}>
+        <Typography variant="h2" component="h1" sx={{ mb: 4 }}>{t.details.fallbackTitle}</Typography>
+        <EmptyState title={t.details.signIn} />
       </Container>
     );
   }
 
+  const chapters = [...summaries].sort((a, b) => b.sessionNumber - a.sessionNumber);
+
   return (
-    <Container maxWidth="lg" sx={{ py: 4, height: '100%', overflowY: 'auto' }}>
-      <Button 
-        startIcon={<ArrowBackIcon />} 
-        onClick={() => navigate('/logs')}
-        sx={{ mb: 2 }}
-      >
-        Voltar para campanhas
+    <Container maxWidth="lg" sx={{ py: { xs: 2, md: 4 } }}>
+      <Button component={Link} to="/logs" color="inherit" startIcon={<ArrowBackIcon />} sx={{ ml: -2, mb: 2 }}>
+        {t.details.back}
       </Button>
 
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
-        <Typography variant="h3" component="h1">
-          {campaign?.name || 'Detalhes da campanha'}
-        </Typography>
-        <Button variant="outlined" onClick={() => setOpenLogsViewDialog(true)}>
-          Ver todos os registros
-        </Button>
-      </Box>
+      <Typography variant="h1" sx={{ fontSize: { xs: '3.25rem', md: '5rem' }, overflowWrap: 'anywhere', mb: { xs: 3, md: 5 } }}>
+        {campaign?.name || t.details.fallbackTitle}
+      </Typography>
 
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{t.details.loadError}</Alert>}
 
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
           <CircularProgress />
         </Box>
       ) : (
-        <Grid container spacing={4}>
-          {/* Hall of Fame / MVPs */}
-          <Grid item xs={12} md={4}>
-            <Paper elevation={2} sx={{ p: 3, height: '100%' }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                <Typography variant="h5">Galeria de destaques</Typography>
-                <Button size="small" startIcon={<AddIcon />} onClick={() => setOpenLogDialog(true)}>
-                  Adicionar registro
-                </Button>
-              </Box>
-              
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {mvps.length > 0 ? mvps.map((mvp) => (
-                  <Box key={mvp.action} sx={{ p: 1, bgcolor: 'background.default', borderRadius: 2 }}>
-                    <Typography variant="subtitle2" color="primary.main" fontWeight="bold">
-                      {actionToTitleMap[mvp.action] || mvp.action}
-                    </Typography>
-                    <Typography variant="body1">
-                      {mvp.players.join(', ')} <Typography component="span" color="text.secondary" variant="body2">({mvp.amount})</Typography>
-                    </Typography>
-                  </Box>
-                )) : (
-                  <Typography color="text.secondary" align="center">
-                    Nenhum registro realizado ainda.
-                  </Typography>
-                )}
-              </Box>
-            </Paper>
-          </Grid>
-
-          {/* Session Summaries */}
-          <Grid item xs={12} md={8}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Typography variant="h4">Crônicas</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 320px' }, gap: { xs: 5, md: 6 }, alignItems: 'start' }}>
+          {/* Sessions, as the chapters of the campaign */}
+          <Box component="section">
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Typography variant="h4" component="h2">{t.details.chronicles}</Typography>
               {isGameMaster() && (
                 <Button variant="contained" startIcon={<AddIcon />} onClick={handleNewSessionClick}>
-                  Nova sessão
+                  {t.details.newSession}
                 </Button>
               )}
             </Box>
-            
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {summaries.length > 0 ? summaries.map((session) => (
-                <Paper 
-                  key={session.sessionNumber} 
-                  elevation={1} 
-                  sx={{ 
-                    p: 2, 
-                    position: 'relative', 
-                    cursor: 'pointer',
-                    transition: 'transform 0.2s, box-shadow 0.2s',
-                    '&:hover': {
-                      transform: 'translateY(-2px)',
-                      boxShadow: 4
-                    }
-                  }}
-                  onClick={() => handleSessionClick(session.sessionNumber)}
-                >
-                  {isGameMaster() && (
-                    <Box sx={{ position: 'absolute', top: 8, right: 8, display: 'flex', gap: 1 }}>
-                      <IconButton size="small" onClick={(e) => handleEditSessionClick(e, session)}>
-                        <EditIcon fontSize="small" />
-                      </IconButton>
-                      <IconButton size="small" color="error" onClick={(e) => handleDeleteSessionClick(e, session.sessionNumber)}>
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    </Box>
-                  )}
-                  <Typography variant="h6" color="primary">
-                    Sessão {session.sessionNumber}: {session.title}
+
+            {chapters.length > 0 ? chapters.map((session) => (
+              <Box
+                key={session.sessionNumber}
+                component="article"
+                sx={{
+                  position: 'relative',
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '48px minmax(0, 1fr)', sm: '80px minmax(0, 1fr) auto' },
+                  columnGap: { xs: 1.5, sm: 2 },
+                  py: 3,
+                  borderTop: '1px solid',
+                  borderColor: 'divider',
+                }}
+              >
+                <Typography aria-hidden="true" sx={{ typography: 'h2', color: 'primary.main', fontSize: { xs: '2.75rem', sm: '4rem' }, lineHeight: 0.85, mt: '-0.12em' }}>
+                  {session.sessionNumber}
+                </Typography>
+                <Box>
+                  <Typography variant="h6" component="h3">
+                    <MuiLink
+                      component={Link}
+                      to={`/logs/${campaignId}/sessions/${session.sessionNumber}`}
+                      color="inherit"
+                      underline="hover"
+                      aria-label={`${t.details.session(session.sessionNumber)}: ${session.title}`}
+                      sx={{ '&::after': { content: '""', position: 'absolute', inset: 0 } }}
+                    >
+                      {session.title || t.details.session(session.sessionNumber)}
+                    </MuiLink>
                   </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1, whiteSpace: 'pre-wrap' }}>
+                  <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: '65ch', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                     {session.description}
                   </Typography>
-                </Paper>
-              )) : (
-                <Typography color="text.secondary">Nenhuma sessão registrada para esta campanha.</Typography>
-              )}
+                </Box>
+                {isGameMaster() && (
+                  <Box sx={{ position: 'relative', zIndex: 1, gridColumn: { xs: 2, sm: 'auto' }, ml: { xs: -0.75, sm: 0 }, whiteSpace: 'nowrap' }}>
+                    <IconButton size="small" aria-label={`${t.common.edit}: ${t.details.session(session.sessionNumber)}`} onClick={() => handleEditSessionClick(session)}>
+                      <EditIcon fontSize="small" />
+                    </IconButton>
+                    <IconButton size="small" color="error" aria-label={`${t.common.delete}: ${t.details.session(session.sessionNumber)}`} onClick={() => handleDeleteSessionClick(session.sessionNumber)}>
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
+                )}
+              </Box>
+            )) : (
+              <EmptyState title={t.details.noSessions} />
+            )}
+          </Box>
+
+          {/* Highlights */}
+          <Box component="section" sx={{ bgcolor: 'codex.cover', color: 'codex.onCover', borderRadius: 1, p: 3 }}>
+            <Typography variant="h4" component="h2" sx={{ color: 'codex.brass', mb: 2 }}>{t.details.hallOfFame}</Typography>
+            {mvps.length > 0 ? (
+              <Box component="dl" sx={{ m: 0 }}>
+                {mvps.map((mvp) => (
+                  <Box key={mvp.action} sx={{ mb: 2 }}>
+                    <Typography component="dt" variant="body2" sx={{ color: 'codex.onCoverMuted' }}>
+                      {t.actions[mvp.action] || mvp.action}
+                    </Typography>
+                    <Box component="dd" sx={{ m: 0, display: 'flex', justifyContent: 'space-between', gap: 2, fontSize: '1.1875rem', fontWeight: 700 }}>
+                      <span>{mvp.players.join(', ')}</span>
+                      <span>{mvp.amount}</span>
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            ) : (
+              <Typography sx={{ color: 'codex.onCoverMuted' }}>{t.details.noLogsYet}</Typography>
+            )}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 3 }}>
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpenLogDialog(true)}>
+                {t.logs.add}
+              </Button>
+              <Button color="inherit" onClick={() => setOpenLogsViewDialog(true)}>
+                {t.details.viewAllLogs}
+              </Button>
             </Box>
-          </Grid>
-        </Grid>
+          </Box>
+        </Box>
       )}
 
       {/* --- Dialogs --- */}
 
       {/* Session Dialog */}
       <Dialog open={openSessionDialog} onClose={() => setOpenSessionDialog(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>{isEditingSession ? 'Editar sessão' : 'Nova sessão'}</DialogTitle>
+        <DialogTitle>{isEditingSession ? t.details.editSession : t.details.newSession}</DialogTitle>
         <DialogContent>
           <TextField
             margin="dense"
-            label="Número da sessão"
+            label={t.details.sessionNumber}
             type="number"
             fullWidth
             value={sessionForm.sessionNumber}
@@ -290,14 +280,14 @@ const CampaignDetailsPage: React.FC = () => {
           />
           <TextField
             margin="dense"
-            label="Título"
+            label={t.details.sessionTitle}
             fullWidth
             value={sessionForm.title}
             onChange={(e) => setSessionForm({ ...sessionForm, title: e.target.value })}
           />
           <TextField
             margin="dense"
-            label="Descrição"
+            label={t.details.description}
             fullWidth
             multiline
             rows={4}
@@ -306,18 +296,18 @@ const CampaignDetailsPage: React.FC = () => {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenSessionDialog(false)}>Cancelar</Button>
-          <Button onClick={handleSaveSession} variant="contained">Salvar</Button>
+          <Button onClick={() => setOpenSessionDialog(false)}>{t.common.cancel}</Button>
+          <Button onClick={handleSaveSession} variant="contained">{t.common.save}</Button>
         </DialogActions>
       </Dialog>
 
       {/* Add Log Dialog */}
       <Dialog open={openLogDialog} onClose={() => setOpenLogDialog(false)}>
-        <DialogTitle>Adicionar registro da sessão</DialogTitle>
+        <DialogTitle>{t.details.addSessionLog}</DialogTitle>
         <DialogContent>
           <TextField
             margin="dense"
-            label="Número da sessão"
+            label={t.details.sessionNumber}
             type="number"
             fullWidth
             value={logForm.sessionNumber}
@@ -326,14 +316,16 @@ const CampaignDetailsPage: React.FC = () => {
           <TextField
             select
             margin="dense"
-            label="Nome do personagem"
+            label={t.logs.characterName}
             fullWidth
+            InputLabelProps={{ shrink: true }}
             value={logForm.characterName}
             onChange={(e) => setLogForm({ ...logForm, characterName: e.target.value })}
             SelectProps={{
               native: true,
             }}
           >
+            <option value="" disabled>{t.logs.selectCharacter}</option>
             {players.map((player) => (
               <option key={player.id} value={player.characterName}>
                 {player.characterName}
@@ -343,7 +335,7 @@ const CampaignDetailsPage: React.FC = () => {
           <TextField
             select
             margin="dense"
-            label="Ação"
+            label={t.logs.action}
             fullWidth
             value={logForm.action}
             onChange={(e) => setLogForm({ ...logForm, action: e.target.value })}
@@ -351,7 +343,7 @@ const CampaignDetailsPage: React.FC = () => {
               native: true,
             }}
           >
-            {Object.entries(actionToTitleMap).map(([key, label]) => (
+            {Object.entries(t.actions).map(([key, label]) => (
               <option key={key} value={key}>
                 {label}
               </option>
@@ -359,7 +351,7 @@ const CampaignDetailsPage: React.FC = () => {
           </TextField>
           <TextField
             margin="dense"
-            label="Quantidade"
+            label={t.logs.amount}
             type="number"
             fullWidth
             value={logForm.amount}
@@ -367,26 +359,26 @@ const CampaignDetailsPage: React.FC = () => {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenLogDialog(false)}>Cancelar</Button>
-          <Button onClick={handleAddLog} variant="contained">Adicionar registro</Button>
+          <Button onClick={() => setOpenLogDialog(false)}>{t.common.cancel}</Button>
+          <Button onClick={handleAddLog} variant="contained" disabled={!logForm.characterName}>{t.logs.add}</Button>
         </DialogActions>
       </Dialog>
 
       {/* View All Logs Dialog */}
       <Dialog open={openLogsViewDialog} onClose={() => setOpenLogsViewDialog(false)} maxWidth="md" fullWidth>
-        <DialogTitle>Todos os registros</DialogTitle>
+        <DialogTitle>{t.details.allLogs}</DialogTitle>
         <DialogContent dividers>
           <Box sx={{ maxHeight: '60vh', overflow: 'auto' }}>
             {logs.length === 0 ? (
-              <Typography>Nenhum registro encontrado.</Typography>
+              <Typography>{t.details.noLogsFound}</Typography>
             ) : (
               logs.map((log) => (
-                <Box key={log.id} sx={{ display: 'flex', justifyContent: 'space-between', p: 1, borderBottom: '1px solid #eee' }}>
+                <Box key={log.id} sx={{ display: 'flex', justifyContent: 'space-between', p: 1, gap: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
                   <Typography>
-                    <strong>Sess {log.sessionNumber}:</strong> {log.characterName}
+                    <strong>{t.details.sessionShort(log.sessionNumber)}:</strong> {log.characterName}
                   </Typography>
                   <Typography>
-                    {actionToTitleMap[log.action] || log.action}: <strong>{log.amount}</strong>
+                    {t.actions[log.action] || log.action}: <strong>{log.amount}</strong>
                   </Typography>
                 </Box>
               ))
@@ -394,7 +386,7 @@ const CampaignDetailsPage: React.FC = () => {
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenLogsViewDialog(false)}>Fechar</Button>
+          <Button onClick={() => setOpenLogsViewDialog(false)}>{t.common.close}</Button>
         </DialogActions>
       </Dialog>
 
