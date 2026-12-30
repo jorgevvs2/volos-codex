@@ -1,164 +1,128 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
-using SmartComponents.LocalEmbeddings;
 using VolosCodex.Application.Utils;
 using VolosCodex.Domain;
+using VolosCodex.Domain.Interfaces;
+using VolosCodex.Infrastructure.ExternalServices;
 
 namespace VolosCodex.Application.Services
 {
+    /// <summary>
+    /// Retrieves rulebook context from the LangChain rag-service (hybrid BM25 + vector search, reranked).
+    /// Each returned entry carries a "[Livro, p. N]" header so the model can cite its sources.
+    /// </summary>
     public class BookSearchService
     {
-        private readonly BooksReader _booksReader;
-        private readonly string _booksDirectory;
+        // Small LLM + CPU: fewer, better chunks keep the prompt short and latency down.
+        private const int TopK = 3;
+
+        // Questions up to this many words are expanded into search keywords before hitting the RAG.
+        private const int MaxWordsToRewrite = 4;
+        private const int RewriteMaxTokens = 40;
+        private const int MaxRewriteWords = 12;
+        private const int RewriteCacheLimit = 500;
+
+        private static readonly ConcurrentDictionary<string, string> RewriteCache = new();
+
+        private readonly RagClient _ragClient;
+        private readonly IQuestionRepository _questionRepository;
+        private readonly PromptBuilder _promptBuilder;
         private readonly ILogger<BookSearchService> _logger;
-        private readonly LocalEmbedder _embedder;
-        // Key: FileName_PageNumber, Value: Embedding
-        private readonly Dictionary<string, EmbeddingF32> _pageEmbeddings = new();
-        // Key: FileName_PageNumber, Value: Content
-        private readonly Dictionary<string, string> _pageContents = new();
-        // Key: FileName_PageNumber, Value: RpgSystem (derived from filename)
-        private readonly Dictionary<string, RpgSystem> _pageSystems = new();
-        private bool _isIndexed = false;
 
-        public BookSearchService(BooksReader booksReader, ILogger<BookSearchService> logger)
+        public BookSearchService(
+            RagClient ragClient,
+            IQuestionRepository questionRepository,
+            PromptBuilder promptBuilder,
+            ILogger<BookSearchService> logger)
         {
-            _booksReader = booksReader;
+            _ragClient = ragClient;
+            _questionRepository = questionRepository;
+            _promptBuilder = promptBuilder;
             _logger = logger;
-            _embedder = new LocalEmbedder();
-            
-            var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            
-            var potentialPaths = new List<string>
-            {
-                "/app/Books", 
-                Path.Combine(baseDir, "Books"), 
-                Path.Combine(Directory.GetCurrentDirectory(), "Books") 
-            };
-
-            var directoryInfo = new DirectoryInfo(baseDir);
-            while (directoryInfo != null && !directoryInfo.GetFiles("*.sln", SearchOption.TopDirectoryOnly).Any() && !directoryInfo.GetFiles("*.slnx", SearchOption.TopDirectoryOnly).Any())
-            {
-                directoryInfo = directoryInfo.Parent;
-            }
-
-            if (directoryInfo != null)
-            {
-                potentialPaths.Add(Path.Combine(directoryInfo.FullName, "VolosCodex.Domain", "Books"));
-            }
-
-            var existingPaths = potentialPaths.Where(Directory.Exists).ToList();
-            
-            if (existingPaths.Any())
-            {
-                _booksDirectory = existingPaths.FirstOrDefault(p => Directory.GetFiles(p, "*.pdf").Any()) ?? existingPaths.First();
-            }
-            else
-            {
-                _booksDirectory = Path.Combine(baseDir, "Books");
-            }
-            
-            _logger.LogInformation("BookSearchService initialized. Books directory: {Directory}", _booksDirectory);
-        }
-
-        private async Task EnsureIndexedAsync()
-        {
-            if (_isIndexed) return;
-
-            _logger.LogInformation("Indexing books for semantic search...");
-            
-            if (!Directory.Exists(_booksDirectory))
-            {
-                _logger.LogError("Books directory not found: {Directory}", _booksDirectory);
-                return;
-            }
-
-            var pdfFiles = Directory.GetFiles(_booksDirectory, "*.pdf");
-            
-            if (pdfFiles.Length == 0)
-            {
-                _logger.LogWarning("No PDF files found in {Directory}", _booksDirectory);
-            }
-
-            foreach (var file in pdfFiles)
-            {
-                var fileName = Path.GetFileName(file);
-                var system = DetermineSystemFromFileName(fileName);
-                
-                if (system == null)
-                {
-                    _logger.LogWarning("Could not determine RpgSystem for file: {FileName}. Skipping.", fileName);
-                    continue;
-                }
-
-                _logger.LogInformation("Indexing file: {FileName} as system: {System}", fileName, system);
-
-                var pages = await _booksReader.ReadPdfPagesAsync(file);
-                int pageIndex = 1;
-
-                foreach (var pageContent in pages)
-                {
-                    if (string.IsNullOrWhiteSpace(pageContent)) continue;
-
-                    var key = $"{fileName}_Page{pageIndex}";
-                    var embedding = _embedder.Embed(pageContent);
-                    
-                    _pageEmbeddings[key] = embedding;
-                    _pageContents[key] = pageContent;
-                    _pageSystems[key] = system.Value;
-                    
-                    pageIndex++;
-                }
-            }
-            
-            _isIndexed = true;
-            _logger.LogInformation("Indexing complete. Indexed {Count} pages.", _pageEmbeddings.Count);
-        }
-
-        private RpgSystem? DetermineSystemFromFileName(string fileName)
-        {
-            var lowerFileName = fileName.ToLowerInvariant();
-
-            // DnD 2024 (e.g., dnd2024_phb.pdf, dnd2024_dmg.pdf)
-            if (lowerFileName.Contains("dnd2024") || lowerFileName.StartsWith("dnd24"))
-                return RpgSystem.DnD2024;
-
-            // DnD 5e (e.g., dnd5e_phb.pdf, dnd5_xanathar.pdf)
-            if (lowerFileName.Contains("dnd5e") || lowerFileName.Contains("dnd5"))
-                return RpgSystem.DnD5;
-
-            // Daggerheart (e.g., dh_playtest.pdf, daggerheart_core.pdf)
-            if (lowerFileName.Contains("daggerheart") || lowerFileName.StartsWith("dh"))
-                return RpgSystem.Daggerheart;
-
-            // Reinos de Ferro (e.g., reinos_core.pdf, ikrpg.pdf)
-            if (lowerFileName.Contains("reinos") || lowerFileName.Contains("ironkingdoms") || lowerFileName.StartsWith("ik"))
-                return RpgSystem.ReinosDeFerro;
-
-            return null;
         }
 
         public async Task<List<string>> SearchKeywordInBooksAsync(string query, RpgSystem system)
         {
-            await EnsureIndexedAsync();
-
-            _logger.LogInformation("Searching for query: '{Query}' in system: {System}", query, system);
-            
             if (string.IsNullOrWhiteSpace(query))
             {
                 return new List<string>();
             }
 
-            var queryEmbedding = _embedder.Embed(query);
-            
-            var results = _pageEmbeddings
-                .Where(x => _pageSystems.ContainsKey(x.Key) && _pageSystems[x.Key] == system)
-                .Select(x => new { Key = x.Key, Similarity = x.Value.Similarity(queryEmbedding) })
-                .OrderByDescending(x => x.Similarity)
-                .Take(5)
-                .Select(x => _pageContents[x.Key])
-                .ToList();
+            var searchQuery = await RewriteQueryAsync(query.Trim(), system);
 
-            _logger.LogInformation("Found {Count} relevant pages for system {System}.", results.Count, system);
-            return results;
+            _logger.LogInformation("Searching for query: '{Query}' in system: {System}", searchQuery, system);
+            var chunks = await _ragClient.SearchAsync(searchQuery, system.ToString(), TopK);
+            return chunks.Select(FormatChunk).ToList();
+        }
+
+        // Short questions ("adaga") match the book's back index better than the rules text, so the LLM expands
+        // them into keywords (type of subject + rule fields). Falls back to the original query on any problem.
+        private async Task<string> RewriteQueryAsync(string query, RpgSystem system)
+        {
+            if (query.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > MaxWordsToRewrite)
+            {
+                return query;
+            }
+
+            var cacheKey = $"{system}|{query.ToLowerInvariant()}";
+            if (RewriteCache.TryGetValue(cacheKey, out var cached))
+            {
+                return cached;
+            }
+
+            try
+            {
+                var raw = await _questionRepository.AskQuestionAsync(
+                    _promptBuilder.BuildQueryRewritePrompt(system), query, system, RewriteMaxTokens);
+
+                var rewritten = CleanRewrite(raw);
+                if (string.IsNullOrWhiteSpace(rewritten))
+                {
+                    return query;
+                }
+
+                // Always keep the player's own words in the query.
+                if (!rewritten.Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    rewritten = $"{query} {rewritten}";
+                }
+
+                _logger.LogInformation("QUERY REWRITE '{Original}' -> '{Rewritten}'", query, rewritten);
+
+                if (RewriteCache.Count >= RewriteCacheLimit) RewriteCache.Clear();
+                RewriteCache[cacheKey] = rewritten;
+                return rewritten;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Query rewrite failed; using the original query.");
+                return query;
+            }
+        }
+
+        // Keeps the first line and drops quotes, arrows and bullets a small model may add.
+        private static string CleanRewrite(string raw)
+        {
+            var line = (raw ?? string.Empty)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .FirstOrDefault() ?? string.Empty;
+
+            var arrow = line.LastIndexOf("->", StringComparison.Ordinal);
+            if (arrow >= 0) line = line[(arrow + 2)..];
+
+            line = line.Trim().Trim('"', '\'', '`', '-', '*', ' ');
+
+            // A rambling rewrite dilutes the search; keep it short.
+            var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return string.Join(' ', words.Take(MaxRewriteWords));
+        }
+
+        private static string FormatChunk(RagChunk chunk)
+        {
+            var book = Path.GetFileNameWithoutExtension(chunk.Book ?? "livro");
+            var location = chunk.Page.HasValue ? $"{book}, p. {chunk.Page}" : book;
+            var section = string.IsNullOrWhiteSpace(chunk.Section) ? "" : $" — {chunk.Section}";
+            return $"[{location}{section}]\n{chunk.Text}";
         }
     }
 }

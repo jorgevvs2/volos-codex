@@ -7,33 +7,30 @@ namespace VolosCodex.Infrastructure.Repositories
 {
     public class QuestionRepository : IQuestionRepository
     {
-        private readonly GeminiExternalService _geminiService;
+        private readonly OllamaExternalService _llm;
         private readonly ILogger<QuestionRepository> _logger;
 
-        public QuestionRepository(GeminiExternalService geminiService, ILogger<QuestionRepository> logger)
+        public QuestionRepository(OllamaExternalService llm, ILogger<QuestionRepository> logger)
         {
-            _geminiService = geminiService;
+            _llm = llm;
             _logger = logger;
         }
 
-        public async Task<string> AskQuestionAsync(string prompt, RpgSystem system)
+        public async Task<string> AskQuestionAsync(string systemPrompt, string userMessage, RpgSystem system, int? maxTokens = null)
         {
-            _logger.LogInformation("Asking question to Gemini for system: {System}", system);
-            var fullPrompt = $"Sistema: {system}. Pergunta: {prompt}";
-            
-            var response = await _geminiService.GenerateContentAsync(fullPrompt);
-            _logger.LogDebug("Received response from Gemini (Length: {Length})", response.Length);
-            
+            _logger.LogInformation("Asking question to local LLM for system: {System}", system);
+
+            var response = await _llm.GenerateContentAsync(systemPrompt, userMessage, maxTokens);
+            _logger.LogDebug("Received response from local LLM (Length: {Length})", response.Length);
+
             return response;
         }
 
-        public async Task<string> GetSearchKeywordAsync(string prompt)
+        public IAsyncEnumerable<string> StreamQuestionAsync(
+            string systemPrompt, string userMessage, RpgSystem system, CancellationToken ct = default)
         {
-            _logger.LogInformation("Requesting search keyword from Gemini...");
-            var response = await _geminiService.GenerateContentAsync(prompt);
-            _logger.LogInformation("Received keyword from Gemini: {Keyword}", response);
-            
-            return response;
+            _logger.LogInformation("Streaming question to local LLM for system: {System}", system);
+            return _llm.StreamContentAsync(systemPrompt, userMessage, ct);
         }
     }
 }

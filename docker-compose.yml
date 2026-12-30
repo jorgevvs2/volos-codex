@@ -12,17 +12,57 @@ services:
       # Use double underscore for nested configuration in Linux
       - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=voloscodex;Username=postgres;Password=volos_secret
       - Redis__ConnectionString=redis:6379
-      - Gemini__ApiKey=${GEMINI_API_KEY}
+      - Llm__BaseUrl=http://ollama:11434
+      - Llm__Model=${LLM_MODEL:-qwen2.5:3b-instruct}
       - Authentication__Google__ClientId=${GOOGLE_CLIENT_ID}
+      - Rag__BaseUrl=http://rag-service:8000
     volumes:
-      - ./VolosCodex.Domain/Books:/app/Books
       - campaign-images:/app/campaign-images
-      - embeddings_model_cache:/app/LocalEmbeddingsModel
     depends_on:
       redis:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      rag-service:
+        condition: service_started
+      ollama:
+        condition: service_healthy
+
+  # Private small LLM. The model is pulled on first start and cached in the ollama-models volume.
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      - LLM_MODEL=${LLM_MODEL:-qwen2.5:3b-instruct}
+      - OLLAMA_KEEP_ALIVE=30m
+    entrypoint: ["/bin/sh", "-c", "ollama serve & pid=$$!; until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull $$LLM_MODEL; wait $$pid"]
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list | grep -q \"$${LLM_MODEL%%:*}\""]
+      interval: 15s
+      timeout: 10s
+      retries: 80
+      start_period: 30s
+
+  rag-service:
+    build:
+      context: ./rag-service
+    environment:
+      - BOOKS_DIR=/books
+      - DATA_DIR=/data
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./VolosCodex.Domain/Books:/books:ro
+      - rag-data:/data
+      - rag-models:/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,json,sys; sys.exit(0 if json.load(urllib.request.urlopen('http://localhost:8000/health'))['ready'] else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 60s
 
   voloscodex-front:
     image: voloscodex-front
@@ -76,6 +116,8 @@ services:
 
 volumes:
   redis-data:
-  embeddings_model_cache:
+  rag-data:
+  rag-models:
+  ollama-models:
   campaign-images:
   postgres-data:

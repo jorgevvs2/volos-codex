@@ -44,7 +44,8 @@ const ChatWindow: React.FC = () => {
   // Current Chat State
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false); // blocks input until the whole answer is received
+  const [showTyping, setShowTyping] = useState(false); // dots shown only until the first streamed token arrives
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // --- EFFECT: Load Sessions on Auth Change ---
@@ -224,31 +225,70 @@ const ChatWindow: React.FC = () => {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const response = await fetch('/api/Questions', {
+      setShowTyping(true);
+
+      // Answers are streamed (Server-Sent Events) so the text appears while the LLM is still generating.
+      const response = await fetch('/api/Questions/stream', {
         method: 'POST',
         headers: headers,
         body: JSON.stringify(payload),
       });
 
-      if (!response.ok) {
+      if (!response.ok || !response.body) {
         throw new Error(`Error: ${response.status}`);
       }
 
-      const data = await response.json();
-      const botResponseText = data.answer || data.Answer;
-      
+      const botId = (Date.now() + 1).toString();
+      let botResponseText = '';
+      const streamState: { sessionId: string | null } = { sessionId: null };
+      let botMessageAdded = false;
+
+      const handleEvent = (evt: { type: string; text?: string; sessionId?: string; message?: string }) => {
+        if (evt.type === 'token' && evt.text) {
+          botResponseText += evt.text;
+          if (!botMessageAdded) {
+            botMessageAdded = true;
+            setShowTyping(false);
+            setMessages(prev => [...prev, { id: botId, text: botResponseText, sender: 'bot', timestamp: new Date() }]);
+          } else {
+            setMessages(prev => prev.map(m => (m.id === botId ? { ...m, text: botResponseText } : m)));
+          }
+        } else if (evt.type === 'done') {
+          streamState.sessionId = evt.sessionId ?? null;
+        } else if (evt.type === 'error') {
+          throw new Error(evt.message || 'Erro ao gerar a resposta.');
+        }
+      };
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        // SSE events are separated by a blank line
+        const events = buffer.split('\n\n');
+        buffer = events.pop() ?? '';
+        for (const rawEvent of events) {
+          const dataLine = rawEvent.split('\n').find(l => l.startsWith('data: '));
+          if (dataLine) handleEvent(JSON.parse(dataLine.slice(6)));
+        }
+      }
+
       // Update Session ID from response
       let activeSessionId = currentSessionId;
-      if (data.sessionId) {
-        activeSessionId = data.sessionId;
-        setCurrentSessionId(data.sessionId);
+      if (streamState.sessionId) {
+        activeSessionId = streamState.sessionId;
+        setCurrentSessionId(streamState.sessionId);
       } else if (!activeSessionId) {
         activeSessionId = Date.now().toString();
         setCurrentSessionId(activeSessionId);
       }
 
       const botMessage: Message = {
-        id: (Date.now() + 1).toString(),
+        id: botId,
         text: botResponseText || "Desculpe, recebi uma resposta vazia.",
         sender: 'bot',
         timestamp: new Date(),
@@ -283,6 +323,7 @@ const ChatWindow: React.FC = () => {
       };
       setMessages(prev => [...prev, errorMessage]);
     } finally {
+      setShowTyping(false);
       setIsLoading(false);
     }
   };
@@ -401,7 +442,7 @@ const ChatWindow: React.FC = () => {
             </Box>
           ))}
 
-          {isLoading && (
+          {showTyping && (
             <Box sx={{ display: 'flex', gap: 2, alignSelf: 'flex-start' }}>
               <Avatar sx={{ bgcolor: 'secondary.main', mt: 1 }}>
                 <SmartToyIcon />

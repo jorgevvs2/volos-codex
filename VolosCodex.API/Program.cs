@@ -80,7 +80,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 // Infrastructure
 builder.Services.AddSingleton<RedisCacheService>();
-builder.Services.AddScoped<GeminiExternalService>();
+builder.Services.AddHttpClient<RagClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Rag:BaseUrl"] ?? "http://localhost:8000");
+    client.Timeout = TimeSpan.FromSeconds(60);
+});
+builder.Services.AddHttpClient<OllamaExternalService>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Llm:BaseUrl"] ?? "http://localhost:11434");
+    client.Timeout = TimeSpan.FromSeconds(180); // CPU inference can be slow
+});
 builder.Services.AddScoped<IQuestionRepository, QuestionRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IChatRepository, ChatRepository>();
@@ -88,7 +97,6 @@ builder.Services.AddScoped<ICampaignRepository, CampaignRepository>();
 builder.Services.AddScoped<ISessionRepository, SessionRepository>();
 
 // Application
-builder.Services.AddScoped<BooksReader>();
 builder.Services.AddScoped<PromptBuilder>();
 builder.Services.AddScoped<PromptService>();
 builder.Services.AddScoped<BookSearchService>();
