@@ -38,7 +38,7 @@ namespace VolosCodex.Api.Controllers
         public async Task<IActionResult> AskQuestion([FromBody] QuestionRequest request)
         {
             // 1. Get Answer from AI
-            var answer = await _questionHandler.HandleQuestionAsync(request.Prompt, DefaultSystem);
+            var answer = await _questionHandler.HandleQuestionAsync(request.Prompt, DefaultSystem, request.Language);
 
             // 2. If user is authenticated, save history
             var returnedSessionId = await SaveHistoryAsync(request, answer);
@@ -60,7 +60,7 @@ namespace VolosCodex.Api.Controllers
             var answer = new StringBuilder();
             try
             {
-                await foreach (var piece in _questionHandler.StreamQuestionAsync(request.Prompt, DefaultSystem, ct))
+                await foreach (var piece in _questionHandler.StreamQuestionAsync(request.Prompt, DefaultSystem, request.Language, ct))
                 {
                     answer.Append(piece);
                     await WriteEventAsync(new { type = "token", text = piece }, ct);

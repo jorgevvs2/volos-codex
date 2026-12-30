@@ -16,7 +16,8 @@ class E5Embeddings(HuggingFaceEmbeddings):
         return super().embed_documents([f"passage: {t}" for t in texts])
 
     def embed_query(self, text):
-        return super().embed_query(f"query: {text}")
+        # Not super().embed_query: it calls self.embed_documents, which would add "passage: " on top.
+        return super().embed_documents([f"query: {text}"])[0]
 
 
 @lru_cache(maxsize=1)

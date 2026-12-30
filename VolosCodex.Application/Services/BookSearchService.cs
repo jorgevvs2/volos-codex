@@ -48,12 +48,25 @@ namespace VolosCodex.Application.Services
                 return new List<string>();
             }
 
-            var searchQuery = await RewriteQueryAsync(query.Trim(), system);
+            var original = query.Trim();
+            var rewritten = await RewriteQueryAsync(original, system);
 
-            _logger.LogInformation("Searching for query: '{Query}' in system: {System}", searchQuery, system);
-            var chunks = await _ragClient.SearchAsync(searchQuery, system.ToString(), TopK);
-            return chunks.Select(FormatChunk).ToList();
+            // The rewrite finds tables the bare question misses ("adaga"), but its generic words can also bury
+            // the right chunk ("sortudo talento"), so search with both and keep the best-scored chunks.
+            var queries = new[] { original, rewritten }.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            _logger.LogInformation("Searching for queries: {Queries} in system: {System}", string.Join(" | ", queries), system);
+            var results = await Task.WhenAll(queries.Select(q => _ragClient.SearchAsync(q, system.ToString(), TopK)));
+
+            return MergeByScore(results).Select(FormatChunk).ToList();
         }
+
+        // A chunk found by both queries counts once, with its highest score.
+        private static IEnumerable<RagChunk> MergeByScore(IEnumerable<List<RagChunk>> results) =>
+            results.SelectMany(r => r)
+                .GroupBy(c => (c.Book, c.Page, c.Text))
+                .Select(g => g.MaxBy(c => c.Score)!)
+                .OrderByDescending(c => c.Score)
+                .Take(TopK);
 
         // Short questions ("adaga") match the book's back index better than the rules text, so the LLM expands
         // them into keywords (type of subject + rule fields). Falls back to the original query on any problem.

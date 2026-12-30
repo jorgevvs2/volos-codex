@@ -1,8 +1,21 @@
 [
-  {
-    "question": "O que a condição Agarrado faz?",
-    "system": "DnD2024",
-    "book": "dnd2024.pdf",
-    "pages": [0]
-  }
+  {"question": "bola de fogo", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [254]},
+  {"question": "mísseis mágicos", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [312]},
+  {"question": "curar ferimentos", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [272]},
+  {"question": "escudo arcano", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [283]},
+  {"question": "condição caído", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [370]},
+  {"question": "condição envenenado", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [374]},
+  {"question": "condição invisível", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [376]},
+  {"question": "condição atordoado", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [369]},
+  {"question": "sortudo talento", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [207]},
+  {"question": "talento alerta", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [206]},
+  {"question": "mestre das armas", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [212]},
+  {"question": "maestria afligir", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [220]},
+  {"question": "maestria ágil", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [220]},
+  {"question": "maestria derrubar", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [220]},
+  {"question": "maestria drenar", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [220]},
+  {"question": "adaga", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [221]},
+  {"question": "espada longa", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [221]},
+  {"question": "ataque furtivo", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [143]},
+  {"question": "descanso longo", "system": "DnD2024", "book": "dnd2024.pdf", "pages": [372]}
 ]

@@ -24,7 +24,7 @@ CANDIDATES_PER_RETRIEVER = int(os.getenv("CANDIDATES_PER_RETRIEVER", "8"))
 DEFAULT_TOP_K = int(os.getenv("DEFAULT_TOP_K", "6"))
 
 # Drop reranked chunks scoring below this (0-1, sigmoid); if nothing is left the API skips the LLM.
-MIN_SCORE = float(os.getenv("MIN_SCORE", "0.10"))
+MIN_SCORE = float(os.getenv("MIN_SCORE", "0.02"))
 # Back-of-book index pages are only looked for in the last fraction of each PDF.
 INDEX_TAIL_FRACTION = float(os.getenv("INDEX_TAIL_FRACTION", "0.15"))
 
