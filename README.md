@@ -92,7 +92,7 @@ docker compose up -d --build voloscodex-front
 
 This starts everything except the Cloudflare tunnel. The first start takes a while, because it downloads the models and indexes the books. Then open <http://localhost:3000>.
 
-To check whether the books are ready, open <http://localhost:8000/health> and look for `"ready": true`.
+To check whether the books are ready, open <http://localhost:8001/health> and look for `"ready": true`.
 
 The first run also creates a sample campaign.
 
@@ -110,9 +110,9 @@ docker compose restart rag-service
 | --- | --- | --- |
 | `voloscodex-front` | `localhost:3000` | Site, and proxy from `/api` to the API |
 | `voloscodex-api` | `localhost:8080` | Questions, history, campaigns and sessions |
-| `rag-service` | `localhost:8000` | PDF indexing and search |
+| `rag-service` | `localhost:8001` | PDF indexing and search |
 | `ollama` | internal only | Language model |
-| `postgres` | `localhost:5432` | Users, chats and campaigns |
+| `postgres` | `localhost:5433` | Users, chats and campaigns |
 | `redis` | `localhost:6379` | Configured, but not used yet |
 | `cloudflared` | none | Optional public tunnel |
 
